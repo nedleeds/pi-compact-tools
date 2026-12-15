@@ -215,6 +215,10 @@ export class ThinkingCycleController {
 			if (!enabled() || context.messageType !== "assistant-thinking") return markdown;
 			const sections = splitThinkingSections(markdown);
 			this.hasToggleableThinking ||= sectionsHaveDetail(sections);
+			// Pi transforms only blocks it is rendering, so a transform while hidden means Pi
+			// revealed the block on its own (clicking the label, or its native toggle before
+			// any detail was seen). Resume from the summary so the block shows its content.
+			if (this.phase === "hidden") this.phase = "summary";
 			const theme = this.theme;
 			const detailTextPrefix = theme?.getFgAnsi("thinkingText");
 			// Derived once per transform: the rail is drawn for every wrapped line of detail.

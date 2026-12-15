@@ -1681,6 +1681,80 @@ test("leaves Ctrl+T to Pi's visibility toggle when thinking has no detail", () =
 	controller.dispose();
 });
 
+function bindHiddenThinkingController() {
+	const agentDir = mkdtempSync(join(tmpdir(), "compact-tools-thinking-"));
+	writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ hideThinkingBlock: true }));
+	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+	process.env.PI_CODING_AGENT_DIR = agentDir;
+	let transform: ((markdown: string, context: any) => string) | undefined;
+	let terminalInput: ((data: string) => { consume?: boolean } | undefined) | undefined;
+	const pi = {
+		on: () => {},
+		registerMarkdownTransformer: (handler: typeof transform) => {
+			transform = handler;
+		},
+	} as unknown as ExtensionAPI;
+	const theme = fakeTheme({
+		fg: (_color: string, text: string) => text,
+		bold: (text: string) => text,
+		italic: (text: string) => text,
+		getFgAnsi: () => "",
+	});
+	const controller = new ThinkingCycleController(pi);
+	controller.bind({
+		ui: {
+			theme,
+			setHiddenThinkingLabel: () => {},
+			onTerminalInput: (handler: typeof terminalInput) => {
+				terminalInput = handler;
+				return () => {};
+			},
+		},
+	} as unknown as ExtensionContext);
+	return {
+		render: (markdown: string) => transform?.(markdown, {
+			messageType: "assistant-thinking",
+			isStreaming: false,
+			availableWidth: 80,
+		}),
+		pressCtrlT: () => terminalInput?.("\x14"),
+		dispose: () => {
+			controller.dispose();
+			if (previousAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+			else process.env.PI_CODING_AGENT_DIR = previousAgentDir;
+			rmSync(agentDir, { recursive: true, force: true });
+		},
+	};
+}
+
+test("shows the thinking summary when Pi reveals a hidden block without Ctrl+T", () => {
+	const thinking = "## **Check the implementation**\n\nInspect the renderer.";
+	const harness = bindHiddenThinkingController();
+	try {
+		// A click on the hidden label flips Pi's per-block visibility override; the extension
+		// is never told, so the block reaches the transformer while its phase is still hidden.
+		assert.match(harness.render(thinking) ?? "", /Check the implementation/);
+		assert.deepEqual(harness.pressCtrlT(), { consume: true });
+		assert.match(harness.render(thinking) ?? "", /Inspect the renderer\./);
+	} finally {
+		harness.dispose();
+	}
+});
+
+test("shows the thinking summary after Pi's native toggle reveals a block that started hidden", () => {
+	const thinking = "## **Check the implementation**\n\nInspect the renderer.";
+	const harness = bindHiddenThinkingController();
+	try {
+		// No transformer ran yet, so the first Ctrl+T is left to Pi's native visibility toggle.
+		assert.equal(harness.pressCtrlT(), undefined);
+		assert.match(harness.render(thinking) ?? "", /Check the implementation/);
+		assert.deepEqual(harness.pressCtrlT(), { consume: true });
+		assert.match(harness.render(thinking) ?? "", /Inspect the renderer\./);
+	} finally {
+		harness.dispose();
+	}
+});
+
 test("detects whether provider thinking includes expandable detail", () => {
 	assert.equal(hasThinkingDetail("Planning integration harness testing"), false);
 	assert.equal(hasThinkingDetail("Summary\n\nDetailed reasoning"), true);
