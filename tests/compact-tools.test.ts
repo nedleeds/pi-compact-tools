@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { install } from "@sinonjs/fake-timers";
 import { AssistantMessageComponent, CustomMessageComponent, UserMessageComponent, initTheme, type ExtensionAPI, type ExtensionContext, type Theme } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
 import * as tui from "@earendil-works/pi-tui";
@@ -18,6 +19,7 @@ import {
 	normalizeLineEndings,
 	RUNNING_INDICATOR_FRAME_COUNT,
 } from "../extensions/compact-tools-core.ts";
+import { TICK_MS } from "../extensions/compact-tools-clock.ts";
 import { colorizeRgb, fillRgb } from "../extensions/compact-tools-color.ts";
 import { DEFAULT_CONFIG, loadConfig, mergeConfig } from "../extensions/compact-tools-config.ts";
 import { patchToolRows } from "../extensions/compact-tools-custom.ts";
@@ -1467,11 +1469,17 @@ test("scales the working-label glow to its length and follows the theme's backgr
 	});
 	const luminance = (color: number[]) => color[0]! * 0.299 + color[1]! * 0.587 + color[2]! * 0.114;
 	const glowColors = (rendered: string) =>
-		[...rendered.matchAll(/38;2;(\d+);(\d+);(\d+)m/gu)].map((match) => match.slice(1).map(Number));
+		[...rendered.matchAll(/38;2;(\d+);(\d+);(\d+)m([^\x1b]*)/gu)].flatMap((match) => {
+			const rgb = match.slice(1, 4).map(Number);
+			return [...match[4]!].map(() => rgb);
+		});
 
 	const dark = rampTheme(THEME_RAMP_ANSI);
 	const short = glowProgressMessage("Glow", 2, dark, "max");
 	const long = glowProgressMessage("0123456789abcdef", 8, dark, "max");
+	// Contiguous identical-color runs (especially unlit prefix/suffix) share one escape sequence.
+	assert.ok([...long.matchAll(/38;2;\d+;\d+;\d+m/gu)].length < 16, "contiguous same-color runs are batched");
+	assert.equal(stripTerminalSequences(long), "0123456789abcdef");
 	// The sweep is built from the theme's color for the active thinking level, never a fixed white.
 	assert.deepEqual([...new Set(requestedColors)].sort(), ["text", "thinkingMax"]);
 	const shortColors = glowColors(short);
@@ -1529,8 +1537,69 @@ test("survives a theme that paints a level black or does not know it at all", ()
 	assert.ok(channels.every((value) => Number.isFinite(value) && value >= 0 && value <= 255));
 	assert.ok(channels.some((value) => value > 60), "a level painted black must still be readable");
 
-	// An unresolvable color falls back to names every theme carries, without rethrowing.
-	assert.match(glowProgressMessage("Working", 0, theme, "max"), /<muted>|<text>/u);
+	// An unresolvable color falls back to names every theme carries, without rethrowing,
+	// and batches contiguous fallback runs too.
+	const fallback = glowProgressMessage("Working", 4, theme, "max");
+	assert.match(fallback, /<muted>|<text>/u);
+	assert.equal(fallback.replace(/<\/?(?:muted|text)>/gu, ""), "Working");
+	assert.ok([...fallback.matchAll(/<(?:muted|text)>/gu)].length < "Working".length, "fallback runs are batched");
+	// Edge cases: empty and single-character labels.
+	assert.equal(glowProgressMessage("", 0, theme, "off"), "");
+	assert.equal(glowProgressMessage("", 0, theme, "max"), "");
+	assert.equal(stripTerminalSequences(glowProgressMessage("x", 0, theme, "off")), "x");
+	assert.equal(glowProgressMessage("x", 0, theme, "max"), "<muted>x</muted>");
+});
+
+test("skips redundant setWorkingMessage calls when consecutive glow frames are identical", () => {
+	const clock = install({ toFake: ["setInterval", "clearInterval"] });
+	const handlers = new Map<string, (event: any) => void>();
+	const pi = {
+		on: (name: string, handler: (event: any) => void) => handlers.set(name, handler),
+		getThinkingLevel: () => "max",
+	} as unknown as ExtensionAPI;
+	const messages: Array<string | undefined> = [];
+	const theme = fakeTheme({
+		fg: (color: string, text: string) => `${THEME_RAMP_ANSI[color] ?? ""}${text}\x1b[39m`,
+		getFgAnsi: (color: string) => THEME_RAMP_ANSI[color] ?? "",
+		getColorMode: () => "truecolor",
+	});
+	const ctx = {
+		ui: {
+			theme,
+			setWorkingVisible: () => {},
+			setWorkingMessage: (message?: string) => messages.push(message),
+			setWorkingIndicator: () => {},
+		},
+	} as unknown as ExtensionContext;
+	const controller = new ProgressController(pi);
+	try {
+		controller.bind(ctx);
+		handlers.get("agent_start")?.({});
+		// "Thinking…" has length 9, radius 3 => 15 frames. Frame 14 and frame 0 are both all-unlit,
+		// so advancing 15 ticks wraps frame 14 -> frame 0 and must skip the duplicate frame 0 paint.
+		clock.tick(TICK_MS * 15);
+		assert.equal(messages.length, 15, "initial paint + 14 distinct frames across 15 ticks");
+		assert.equal(messages[0], messages[14], "boundary frames 0 and 14 render identically");
+
+		// Clearing resets lastPainted so the next run repaints frame 0 immediately.
+		handlers.get("agent_settled")?.({});
+		assert.equal(messages.at(-1), undefined);
+		const afterClear = messages.length;
+		handlers.get("agent_start")?.({});
+		assert.equal(messages.length, afterClear + 1);
+		assert.equal(messages.at(-1), messages[0]);
+
+		// Dispose + rebind also resets lastPainted so rebinding repaints frame 0.
+		controller.dispose();
+		const afterDispose = messages.length;
+		controller.bind(ctx);
+		handlers.get("agent_start")?.({});
+		assert.equal(messages.length, afterDispose + 1);
+		assert.equal(messages.at(-1), messages[0]);
+	} finally {
+		controller.dispose();
+		clock.uninstall();
+	}
 });
 
 test("repaints the working label in the session's thinking level", () => {

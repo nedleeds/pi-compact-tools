@@ -1,7 +1,7 @@
 import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { stripTerminalSequences, truncateToWidth } from "@earendil-works/pi-tui";
 import { onTick } from "./compact-tools-clock.ts";
-import { colorizeRgb, interpolateRgb, paletteOf } from "./compact-tools-color.ts";
+import { colorizeRgb, interpolateRgb, paletteOf, type Rgb } from "./compact-tools-color.ts";
 import { progressGlow, type ColorRamp, type ThinkingLevel } from "./compact-tools-palette.ts";
 import type { ToolArgs } from "./compact-tools-types.ts";
 
@@ -63,14 +63,34 @@ function paintGlowFrame(message: string, frame: number, theme: Theme, glow: Colo
 	// Reached only when the level's color did not resolve, so the sweep falls back to names
 	// every theme carries rather than to the one that just failed.
 	if (!glow) {
-		return characters.map((character, index) =>
-			theme.fg(Math.abs(index - center) < radius ? "text" : "muted", character)).join("");
+		let out = "";
+		let runColor: "text" | "muted" = Math.abs(0 - center) < radius ? "text" : "muted";
+		let runStart = 0;
+		for (let index = 1; index < characters.length; index++) {
+			const color = Math.abs(index - center) < radius ? "text" : "muted";
+			if (color === runColor) continue;
+			out += theme.fg(runColor, characters.slice(runStart, index).join(""));
+			runColor = color;
+			runStart = index;
+		}
+		return out + theme.fg(runColor, characters.slice(runStart).join(""));
 	}
-	return characters.map((character, index) => {
-		const distance = Math.abs(index - center);
-		const strength = Math.max(0, 1 - distance / radius);
-		return colorizeRgb(theme, interpolateRgb(glow.from, glow.to, strength), character);
-	}).join("");
+	// Batch contiguous characters with identical RGB into one escape sequence.
+	const rgbAt = (index: number): Rgb => {
+		const strength = Math.max(0, 1 - Math.abs(index - center) / radius);
+		return strength === 0 ? glow.from : interpolateRgb(glow.from, glow.to, strength);
+	};
+	let out = "";
+	let runRgb = rgbAt(0);
+	let runStart = 0;
+	for (let index = 1; index < characters.length; index++) {
+		const rgb = rgbAt(index);
+		if (rgb.r === runRgb.r && rgb.g === runRgb.g && rgb.b === runRgb.b) continue;
+		out += colorizeRgb(theme, runRgb, characters.slice(runStart, index).join(""));
+		runRgb = rgb;
+		runStart = index;
+	}
+	return out + colorizeRgb(theme, runRgb, characters.slice(runStart).join(""));
 }
 
 function createGlowFrames(message: string, theme: Theme, level: ThinkingLevel): string[] {
@@ -90,6 +110,7 @@ export class ProgressController {
 	private frames: string[] = [];
 	/** The palette `frames` were painted with. */
 	private paintedFor: object | undefined;
+	private lastPainted: string | undefined;
 	private frame = 0;
 	/** Stops this label's share of the animation clock. */
 	private stopTicking: (() => void) | undefined;
@@ -149,6 +170,7 @@ export class ProgressController {
 		if (!message) this.activeTools.clear();
 		this.message = undefined;
 		this.frames = [];
+		this.lastPainted = undefined;
 		this.frame = 0;
 		ctx.ui.setWorkingVisible(true);
 		ctx.ui.setWorkingIndicator({ frames: [] });
@@ -162,6 +184,7 @@ export class ProgressController {
 		if (!preservePhase) this.activeTools.clear();
 		if (!preservePhase) this.message = undefined;
 		this.frames = [];
+		this.lastPainted = undefined;
 		try { context?.ui.setWorkingMessage(); }
 		finally { context?.ui.setWorkingIndicator(); }
 	}
@@ -190,13 +213,17 @@ export class ProgressController {
 			this.frames = createGlowFrames(this.message, theme, this.level);
 			this.paintedFor = palette;
 		}
-		this.context.ui.setWorkingMessage(this.frames[this.frame % this.frames.length]);
+		const next = this.frames[this.frame % this.frames.length]!;
+		if (next === this.lastPainted) return;
+		this.lastPainted = next;
+		this.context.ui.setWorkingMessage(next);
 	}
 
 	private clearMessage(): void {
 		this.stopAnimation();
 		this.message = undefined;
 		this.frames = [];
+		this.lastPainted = undefined;
 		this.frame = 0;
 		this.context?.ui.setWorkingMessage();
 	}
