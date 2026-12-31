@@ -8,8 +8,8 @@ import { chromePainter, completionPainter, nestedCountPainter, nestedTitlePainte
 import { advance, announce, loadExtension, makeRow, restoreClocks, shutdown, text } from "./indicator-harness.ts";
 import { theme } from "../node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js";
 
-const plain = (lines: string[]) => lines.map(stripTerminalSequences);
-function assertCompletionLayout(lines: string[], style: "claude" | "codex", expanded: boolean): void {
+const plain = (lines: readonly string[]) => lines.map(stripTerminalSequences);
+function assertCompletionLayout(lines: readonly string[], style: "claude" | "codex", expanded: boolean): void {
 	const completion = lines.findIndex(line => /^\s*(?:Done|Failed)(?:\s|$)/u.test(line));
 	assert.ok(completion >= 0, "summary is indented without a separate branch marker");
 	assert.equal(lines[completion]!.match(/^ +/u)?.[0].length, style === "codex" ? 5 : 6, "summary aligns with output continuation rows");

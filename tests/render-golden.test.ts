@@ -19,6 +19,7 @@ import { DEFAULT_CONFIG } from "../extensions/compact-tools-config.ts";
 import { ToolGroupController } from "../extensions/compact-tools-grouping.ts";
 import { ToolRuntime } from "../extensions/compact-tools-runtime.ts";
 import { fakeTheme } from "./theme-fixture.ts";
+import { normalizeSnapshotForeground } from "./snapshot-ansi.ts";
 
 const GOLDEN_PATH = join(import.meta.dirname, "golden", "render.json");
 const WIDTHS = [100, 44];
@@ -53,7 +54,7 @@ const theme = fakeTheme({
 
 /** Escape sequences as short readable marks; a color the theme names reads as `{name}`. */
 function readable(line: string): string {
-	return line
+	return normalizeSnapshotForeground(line)
 		.replace(/\x1b\[38;2;(\d+;\d+;\d+)m/gu, (_, rgb: string) => `{${colorByRgb.get(rgb) ?? rgb}}`)
 		.replace(/\x1b\[48;2;(\d+;\d+;\d+)m/gu, (_, rgb: string) => `{bg:${colorByRgb.get(rgb) ?? rgb}}`)
 		.replace(/\x1b\[39m/gu, "{/}")
@@ -224,7 +225,7 @@ const recorded: Record<string, string[]> = {};
 const golden = loadGolden();
 const updating = process.env.UPDATE_GOLDEN === "1";
 
-function check(key: string, output: string[]): void {
+function check(key: string, output: readonly string[]): void {
 	const value = output.map(readable);
 	recorded[key] = value;
 	if (updating) return;

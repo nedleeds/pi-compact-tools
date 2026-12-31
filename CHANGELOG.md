@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.19.0]
+
+### New
+
+- Codex: fold live tool calls until opened.
+- Review completed tool activity under Worked for.
+- Claude style shows up to five rows of live Bash output, elapsed time, and exploration hints that follow Pi's expansion key.
+- Pin development to Pi 1.12.0 and test Pi 1.5.0 through 1.12.0 in CI.
+
+### Fix
+
+- Codex: left-align prose bullets and tool toggles. Indent expanded tool output.
+- Keep tool rows and silent mode compatible with Pi's read-only cached TUI render output.
+
+### Deprecated
+
+- Pi versions before 1.5.0 are no longer supported. Use pi-compact-tools 0.18.1 if you cannot upgrade Pi.
+
 ## [0.18.1]
 
 ### Fix

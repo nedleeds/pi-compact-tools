@@ -1,16 +1,19 @@
-# Actual search, read, test, write, and edit calls; then expand/collapse.
+# A live Pi turn: folded exploration, streamed command output, and completed-turn replay.
 Output scripts/demos/out/codex-style/
 Source scripts/demos/common.tape
 Hide
-Type@0ms "cd $DEMO_DIR && clear && pi --approve --no-extensions -e ./extensions/compact-tools.ts -e builtin:codemode --no-mcp --no-skills --no-prompt-templates --no-context-files --theme ./themes/github-dark-pro.json --use-theme github-dark-pro --tools read,bash,edit,write,codemode --append-system-prompt $DEMO_PROMPTS/workflow.md" Enter
+Type@0ms "cd $DEMO_DIR && clear && pi --approve --no-extensions -e ./extensions/compact-tools.ts --no-mcp --no-skills --no-prompt-templates --no-context-files --theme ./themes/github-dark-pro.json --use-theme github-dark-pro --tools read,bash --append-system-prompt $DEMO_PROMPTS/codex-style.md" Enter
 Sleep 4s
-Type@0ms "Inspect the greeting helper, test it, and change Hello to Welcome." Enter
-# Skip prompt entry and model startup; capture only once the first tool row exists.
-Wait+Screen@180s /Explor(ed|ing)/
+Type@0ms "Inspect the greeting helper, then check streamed shell output." Enter
+Wait+Screen@120s /Running printf/
 Show
-Wait+Screen@180s /READY/
+Sleep 1s
+Ctrl+O
+Sleep 3s
+Ctrl+O
+Wait+Screen@120s /Both shell chunks arrived in order/
 Sleep 2s
 Ctrl+O
-Sleep 2s
+Sleep 3s
 Ctrl+O
 Sleep 1.5s

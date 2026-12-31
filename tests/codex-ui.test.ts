@@ -1,21 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
+import { AssistantMessageComponent, UserMessageComponent } from "@earendil-works/pi-coding-agent";
+import { Text, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { generateDiffString, generateUnifiedPatch } from "../node_modules/@earendil-works/pi-coding-agent/dist/core/tools/edit-diff.js";
 import { theme } from "../node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js";
+import { colorizeRgb } from "../extensions/compact-tools-color.ts";
 import {
 	advance, announce, INDICATOR_INTERVAL_MS, loadExtension, makeRow, restoreClocks, shutdown, text, timerClock, type Harness,
 } from "./indicator-harness.ts";
 
-// These expectations come from tests/fixtures/codex-0.165.0.md, checked against the
-// compact source and earlier native UI in a 120-column pane. Pi draws every row one column in, so at 121 columns
+// The activity block follows tests/fixtures/herdr-style-comparison.md; detailed
+// rows follow the earlier compact renderer reference. At 121 columns,
 // each Pi line is Codex's line after one column of margin, with Pi's own key in the
 // hint. Keep them independent of the generated golden recorder.
 const CODEX_WIDTH = 120;
 const PI_WIDTH = CODEX_WIDTH + 1;
 const asPi = (lines: string[]) => lines.map((line) => ` ${line}`.replace("ctrl+t", "ctrl+o").trimEnd());
 /** What a row draws, as text: Pi's spacer above it dropped, tinted rows' padding trimmed. */
-const drawn = (lines: string[]) => {
+const drawn = (lines: readonly string[]) => {
 	const plain = lines.map((line) => stripTerminalSequences(line).trimEnd());
 	while (plain[0] === "") plain.shift();
 	return plain;
@@ -42,7 +44,7 @@ const bash = (harness: Harness, command: string, output: string, isError = false
 	finished(harness, "bash", { command }, text(output), isError, elapsed);
 
 /** At every width a pane might have, no row runs past its edge. */
-function fits(row: { render(width: number): string[] }, label: string): void {
+function fits(row: { render(width: number): readonly string[] }, label: string): void {
 	for (const width of WIDTHS) {
 		for (const line of row.render(width)) assert.ok(visibleWidth(line) <= width, `${label} at ${width}: ${JSON.stringify(stripTerminalSequences(line))}`);
 	}
@@ -117,7 +119,7 @@ test("Codex 0.165.0 commands, opened, read as its transcript", async () => {
 	} finally { shutdown(harness); }
 });
 
-test("Codex 0.165.0 exploration folds reads, searches, and listings into one group", async () => {
+test("Codex 0.180.0 summarizes successful exploration and retains failed exits", async () => {
 	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: true });
 	try {
 		harness.chat.children = [
@@ -128,12 +130,12 @@ test("Codex 0.165.0 exploration folds reads, searches, and listings into one gro
 			finished(harness, "ls", { path: "docs" }, text("notes.md")),
 		];
 		assert.deepEqual(drawn(harness.chat.render(PI_WIDTH)), asPi([
-			"• Explored", "  └ Read README.md, notes.md, util.ts", "    Search export in src", "    List docs", "    + Show details",
+			"▸ Explored files",
 		]));
 		for (const width of WIDTHS) {
 			for (const line of harness.chat.render(width)) assert.ok(visibleWidth(line) <= width, `group at ${width}`);
 		}
-		// A failed call ends its line with its exit code and counts in the head; a search's exit 1 is quiet.
+		// Numeric exits keep a neutral count in the folded row, including search exit 1.
 		harness.chat.children = [
 			bash(harness, "rg missing src", "\n\nCommand exited with code 1", true),
 			bash(harness, "cat gone.txt", "cat: gone.txt: No such file\n\nCommand exited with code 2", true),
@@ -141,20 +143,12 @@ test("Codex 0.165.0 exploration folds reads, searches, and listings into one gro
 		];
 		const failed = harness.chat.render(PI_WIDTH);
 		assert.deepEqual(drawn(failed), asPi([
-			"• Explored · 3 nonzero exits", "  └ Search missing in src (exit 1)", "    Read gone.txt (exit 2)", "    Read nope.txt (exit 1)", "    + Show details",
+			"▸ 3 tool calls · 3 nonzero exits · Read nope.txt (exit 1)",
 		]));
-		const colorOf = (line: string, part: string) => {
-			const drawnLine = failed.find((each) => stripTerminalSequences(each).includes(line))!;
-			return new RegExp(`(\\x1b\\[[0-9;]*m)${part.replace(/[()]/gu, "\\$&")}`, "u").exec(drawnLine)?.[1];
-		};
-		const red = theme.fg("error", "x").slice(0, -"x\x1b[39m".length);
-		assert.equal(colorOf("gone.txt", " (exit 2)"), red, "a failure is red");
-		assert.equal(colorOf("nope.txt", " (exit 1)"), red, "a read's exit 1 is a failure too");
-		assert.notEqual(colorOf("missing", " (exit 1)"), red, "only a search that found nothing is quiet");
 	} finally { shutdown(harness); }
 });
 
-test("Codex 0.165.0 exploration opens to each call's transcript, closed from one '− Show less'", async () => {
+test("Codex retains the open disclosure above each call's transcript", async () => {
 	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: true });
 	try {
 		const rows = [
@@ -171,30 +165,23 @@ test("Codex 0.165.0 exploration opens to each call's transcript, closed from one
 				.handleMouse({ type: "click", button: "left", x: 6, y, width: PI_WIDTH, height: lines.length });
 			assert.equal(handled?.handled, true, label);
 		};
-		// The opened group in the live reference, its calls one after another with one control beneath them.
-		const opened = asPi([
-			"$ cat README.md", "# Lab", "", "A tiny fixture project.", "✓ • 0ms", "",
-			"$ cat docs/notes.md", "Notes line 1", "Notes line 2", "✓ • 0ms", "",
-			"$ cat src/util.ts", "export const clamp = 1;", "// TODO: add lerp", "✓ • 0ms",
-			"    − Show less",
-		]);
-		click("+ Show details");
-		assert.deepEqual(drawn(harness.chat.render(PI_WIDTH)), opened, "a click opens it");
-		click("− Show less");
-		assert.deepEqual(drawn(harness.chat.render(PI_WIDTH)), asPi(["• Explored", "  └ Read README.md, notes.md, util.ts", "    + Show details"]));
-		assert.ok(rows.every((row) => !(row as unknown as { expanded: boolean }).expanded), "closing it closes its calls too");
-		// Ctrl+O opens every row, and the group with them.
+		const draw = () => drawn(harness.chat.render(PI_WIDTH)).join("\n");
+		click("▸ Explored files");
+		assert.deepEqual(draw().split("\n"), asPi([
+			"▾ Explored files", "▸ Read README.md", "▸ Read notes.md", "▸ Read util.ts",
+		]));
+		click("▸ Read README.md");
+		assert.match(draw(), /▾ Read README.md[\s\S]*A tiny fixture project\./u);
+		assert.doesNotMatch(draw(), /Notes line 1|TODO: add lerp|Show less/u);
+		click("▾ Explored files");
+		assert.deepEqual(drawn(harness.chat.render(PI_WIDTH)), asPi(["▸ Explored files"]));
+		assert.ok(rows.every((row) => !(row as unknown as { expanded: boolean }).expanded), "local disclosures do not change global tool expansion");
 		for (const row of rows) row.setExpanded(true);
-		assert.deepEqual(drawn(harness.chat.render(PI_WIDTH)), opened, "Ctrl+O opens it the same way");
-		// A call that joins the opened group opens with it, under the one control.
-		harness.chat.children = [...rows, bash(harness, "cat five.txt", "1\n2\n3\n4\n5\n")];
-		assert.deepEqual(drawn(harness.chat.render(PI_WIDTH)), [
-			...opened.slice(0, -1), "", " $ cat five.txt", " 1", " 2", " 3", " 4", " 5", " ✓ • 0ms", opened.at(-1)!,
-		]);
+		assert.match(draw(), /A tiny fixture project\.[\s\S]*Notes line 1[\s\S]*TODO: add lerp/u, "Ctrl+O opens every output");
 	} finally { shutdown(harness); }
 });
 
-test("a command that writes or runs something keeps its own row, in Codex's style and Claude's", async () => {
+test("executable commands are not described as exploration and their originals remain available", async () => {
 	for (const style of ["codex", "claude"] as const) {
 		const harness = await loadExtension({ style }, { tui: true, idle: true });
 		try {
@@ -204,16 +191,19 @@ test("a command that writes or runs something keeps its own row, in Codex's styl
 				bash(harness, "find . -name '*.log' -delete", "(no output)"),
 				bash(harness, "rg ';' src", "src/a.ts:1: ;"),
 			];
+			if (style === "codex") {
+				assert.deepEqual(drawn(harness.chat.render(PI_WIDTH)), asPi(["⌕ Explored files · ran 2 commands"]));
+				for (const row of harness.chat.children as ReturnType<typeof makeRow>[]) row.setExpanded(true);
+			}
 			const lines = drawn(harness.chat.render(PI_WIDTH)).join("\n");
 			for (const command of ["cat README.md | xargs rm -f", "find . -name '*.log' -delete"]) {
-				assert.ok(lines.includes(style === "codex" ? `• Ran ${command}` : `Bash(${command})`), `${style}: ${command} is shown\n${lines}`);
+				assert.ok(lines.includes(style === "codex" ? `$ ${command}` : `Bash(${command})`), `${style}: ${command} is shown\n${lines}`);
 			}
-			if (style === "codex") assert.ok(lines.includes("Search ; in src"), `a quoted semicolon is a pattern\n${lines}`);
 		} finally { shutdown(harness); }
 	}
 });
 
-test("Codex 0.165.0 exploration reads 'Exploring' while a call runs, with the bullet pulsing", async () => {
+test("Codex shows the current search with a stable activity marker while it runs", async () => {
 	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: false });
 	try {
 		const id = `codex-running-${++sequence}`;
@@ -226,14 +216,14 @@ test("Codex 0.165.0 exploration reads 'Exploring' while a call runs, with the bu
 		const frames = new Set<string>();
 		for (let frame = 0; frame < 8; frame++) {
 			const lines = harness.chat.render(PI_WIDTH);
-			assert.deepEqual(drawn(lines), asPi(["• Exploring", "  └ Search TODO in src", "    + Show details"]));
-			frames.add(lines.find((line) => line.includes("Exploring"))!);
+			assert.deepEqual(drawn(lines), asPi(["⌕ Searching for TODO in src"]));
+			frames.add(lines.find((line) => line.includes("Searching for"))!);
 			timerClock.tick(INDICATOR_INTERVAL_MS);
 		}
-		assert.ok(frames.size > 1, "the bullet pulses");
+		assert.equal(frames.size, 1, "the transcript marker stays dim instead of pulsing");
 		harness.handlers.get("tool_execution_end")!({ toolCallId: id, isError: false });
 		row.updateResult({ ...text("src/a.ts:1: TODO"), isError: false } as never, false);
-		assert.equal(drawn(harness.chat.render(PI_WIDTH))[0], " • Explored");
+		assert.deepEqual(drawn(harness.chat.render(PI_WIDTH)), asPi(["⌕ Searched for TODO in src"]));
 	} finally { shutdown(harness); }
 });
 
@@ -255,6 +245,412 @@ test("Codex 0.165.0 commands read 'Running' with the tail of their live output, 
 		harness.handlers.get("tool_execution_end")!({ toolCallId: id, isError: false });
 		row.updateResult({ ...text("tick 1\ntick 2\ntick 3\ntick 4\ntick 5\ntick 6"), isError: false } as never, false);
 		assert.deepEqual(drawn(row.render(PI_WIDTH)), asPi([`• Ran ${command}`, "  └ tick 4", "    tick 5", "    tick 6", "    + 3 lines (ctrl+t to expand)"]));
+	} finally { shutdown(harness); }
+});
+
+test("Codex's full-screen live tail streams output only while the command is open", async () => {
+	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: false });
+	try {
+		const id = "stream-single";
+		const command = "printf first; sleep 4; printf second";
+		announce(harness, id, "bash");
+		const row = makeRow("bash", id, { command }, harness.definitions.get("bash"));
+		row.markExecutionStarted();
+		const prompt = new UserMessageComponent("Check the streamed output.");
+		const reply = new AssistantMessageComponent({ content: [{ type: "toolCall", id }], stopReason: "toolUse" } as never);
+		harness.chat.children = [prompt, reply, row];
+		const draw = () => drawn(harness.chat.render(PI_WIDTH)).slice(1).join("\n").replace(/^\n+/u, "");
+		const click = (label: string) => {
+			const lines = harness.chat.render(PI_WIDTH);
+			const y = lines.findIndex((line) => stripTerminalSequences(line).includes(label));
+			assert.ok(y >= 0, label);
+			const chat = harness.chat as unknown as { handleMouse(event: object): { handled?: boolean } | undefined };
+			assert.equal(chat.handleMouse({ type: "click", button: "left", x: 1, y, width: PI_WIDTH, height: lines.length })?.handled, true);
+		};
+		const update = (output: string, partial: boolean) => row.updateResult({ ...text(output), isError: false } as never, partial);
+		assert.equal(draw(), ` ▸ Running ${command}`);
+		update("first chunk", true);
+		assert.equal(draw(), ` ▸ Running ${command}`, "stdout does not move the collapsed transcript");
+		click("▸ Running");
+		assert.match(draw(), /▾ Running[^\n]*\n[\s\S]*first chunk/u);
+		update("first chunk\nsecond chunk", true);
+		assert.match(draw(), /\n {3}first chunk\n {3}second chunk/u);
+		click("▾ Running");
+		assert.equal(draw(), ` ▸ Running ${command}`);
+		update("first chunk\nsecond chunk", false);
+		assert.equal(draw(), ` ▸ Ran ${command}`);
+		click("▸ Ran");
+		harness.chat.children.push(bash(harness, "printf later", "later output"));
+		assert.match(draw(), /▾ Ran 2 commands[\s\S]*▾ Ran printf first[\s\S]*second chunk[\s\S]*▸ Ran printf later/u);
+		assert.doesNotMatch(draw(), /later output/u, "a new member doesn't open just because the first command was open");
+	} finally { shutdown(harness); }
+});
+
+test("Codex keeps streamed prose separate and updates a mixed tool block in place", async () => {
+	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: false });
+	try {
+		const prose = (text: string) => new AssistantMessageComponent({ content: [{ type: "text", text }], stopReason: "stop" } as never);
+		const search = bash(harness, "rg 'Codex|Claude' README.md", "match");
+		const read = finished(harness, "read", { path: "package.json" }, text("package content"));
+		harness.chat.children = [prose("Checking both files."), read, search];
+		const render = () => drawn(harness.chat.render(PI_WIDTH)).join("\n");
+		assert.match(render(), / • Checking both files\.\n ⌕ Explored files/u);
+		const id = "mixed-live";
+		const command = "printf preview; sleep 12";
+		announce(harness, id, "bash");
+		const shell = makeRow("bash", id, { command }, harness.definitions.get("bash"));
+		shell.setArgsComplete();
+		harness.handlers.get("tool_execution_start")!({ toolCallId: id, toolName: "bash", args: { command } });
+		shell.markExecutionStarted();
+		harness.chat.children.push(shell);
+		shell.updateResult({ ...text("streamed stdout"), isError: false } as never, true);
+		assert.match(render(), /▸ 3 tool calls · Running printf preview; sleep 12/u);
+		assert.doesNotMatch(render(), /streamed stdout|2 tool calls/u);
+		for (const row of [read, search, shell]) row.setExpanded(true);
+		assert.match(render(), /streamed stdout/u);
+		for (const row of [read, search, shell]) row.setExpanded(false);
+		harness.handlers.get("tool_execution_end")!({ toolCallId: id, isError: false });
+		shell.updateResult({ ...text("complete stdout"), isError: false } as never, false);
+		harness.chat.children.push(prose("Shell completed."), finished(harness, "read", { path: "later.md" }, text("later")));
+		assert.match(render(), /▸ Explored files · ran 1 command[\s\S]*Shell completed\.[\s\S]*▸ Read later.md/u);
+	} finally { shutdown(harness); }
+});
+
+test("Codex keeps prose bullets and live tool controls in the same column", async () => {
+	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: false });
+	try {
+		for (const outputPad of [0, 1]) {
+			for (const block of [
+				{ type: "thinking", thinking: "**Verifying source branch**" },
+				{ type: "text", text: "Verifying source branch" },
+			]) {
+				const id = `lead-in-${outputPad}-${block.type}`;
+				announce(harness, id, "bash");
+				const row = makeRow("bash", id, { command: "git branch --show-current" }, harness.definitions.get("bash"));
+				(row as unknown as { outputPad: number }).outputPad = outputPad;
+				row.markExecutionStarted();
+				const leadIn = new AssistantMessageComponent(undefined, false, undefined, undefined, outputPad);
+				leadIn.updateContent({ content: [block], stopReason: "toolUse" } as never, true);
+				harness.chat.children = [new UserMessageComponent("Check the source branch."), leadIn, row];
+				const column = (label: string) => drawn(harness.chat.render(PI_WIDTH))
+					.find((line) => line.includes(label))?.indexOf(label);
+				assert.equal(column(block.type === "text" ? "• " : "Verifying source branch"), outputPad);
+				assert.equal(column("▸ Running"), outputPad);
+				row.updateResult({ ...text("main"), isError: false } as never, false);
+				assert.equal(column("▸ Ran"), outputPad);
+			}
+		}
+	} finally { shutdown(harness); }
+});
+
+test("Codex puts a dim bullet on assistant prose, with a hanging indent while it streams", async () => {
+	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: false });
+	try {
+		const reply = new AssistantMessageComponent(undefined, false, undefined, undefined, 0);
+		harness.chat.children = [reply];
+		const update = (body: string) => reply.updateContent({ content: [
+			{ type: "thinking", thinking: "Thinking first" }, { type: "text", text: body },
+		], stopReason: "stop" } as never, true);
+		update("First statement.");
+		assert.deepEqual(drawn(harness.chat.render(24)), ["Thinking first", "", "• First statement."]);
+		update("First statement continues to another line.");
+		const wrapped = harness.chat.render(24);
+		assert.ok(wrapped.some((line) => line.includes(theme.fg("dim", "• "))));
+		assert.deepEqual(drawn(wrapped), ["Thinking first", "", "• First statement", "  continues to another", "  line."]);
+		for (const line of wrapped) assert.ok(visibleWidth(line) <= 24);
+	} finally { shutdown(harness); }
+});
+
+test("Codex rolls adjacent codemode calls into one live tool summary", async () => {
+	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: false });
+	try {
+		const first = finished(harness, "codemode", { code: "first()" }, text("first output"));
+		const second = finished(harness, "codemode", { code: "second()" }, text("second output"));
+		const draw = () => drawn(harness.chat.render(PI_WIDTH)).join("\n");
+		harness.chat.children = [first];
+		assert.match(draw(), /▸ 1 tool call/u);
+		assert.doesNotMatch(draw(), /Called codemode|first output/u);
+		const between = new AssistantMessageComponent({ content: [{ type: "thinking", thinking: "Checking another file" }], stopReason: "toolUse" } as never);
+		harness.chat.children.push(between, second);
+		assert.match(draw(), /▸ 2 tool calls/u);
+		assert.doesNotMatch(draw(), /Called codemode|first output|second output/u);
+		first.setExpanded(true);
+		second.setExpanded(true);
+		assert.match(draw(), /▾ 2 tool calls\n ▾ codemode[\s\S]*first output[\s\S]*\n Checking another file\n ▾ codemode[\s\S]*second output/u);
+	} finally { shutdown(harness); }
+});
+
+test("Codex keeps standalone intermediate thinking and activity at the left margin", async () => {
+	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: false });
+	try {
+		const thinking = new AssistantMessageComponent({ content: [{ type: "thinking", thinking: "Inspecting colorizeRgb import" }], stopReason: "toolUse" } as never);
+		const edit = finished(harness, "edit", { path: "test.ts", edits: [] }, text("Edited"));
+		const read = finished(harness, "read", { path: "codex-ui.test.ts" }, text("read output"));
+		const answer = new AssistantMessageComponent({ content: [{ type: "text", text: "Final answer." }], stopReason: "stop" } as never);
+		harness.chat.children = [new UserMessageComponent("Check details."), edit, thinking, read, answer];
+		const draw = () => drawn(harness.chat.render(PI_WIDTH)).join("\n");
+		assert.match(draw(), /\n Inspecting colorizeRgb import\n ▸ Read codex-ui.test.ts[\s\S]*\n • Final answer\./u);
+		thinking.setHiddenThinkingLabel("");
+		const lines = harness.chat.render(PI_WIDTH);
+		const y = lines.findIndex((line) => line.includes("Inspecting colorizeRgb import"));
+		const chat = harness.chat as unknown as { handleMouse(event: object): { handled?: boolean } | undefined };
+		assert.equal(chat.handleMouse({ type: "click", button: "left", x: 1, y, screenX: 1, screenY: y,
+			width: PI_WIDTH, height: lines.length, shift: false, alt: false, ctrl: false })?.handled, true);
+		assert.doesNotMatch(draw(), /Inspecting colorizeRgb import/u);
+		assert.match(draw(), /\n\n ▸ Read codex-ui.test.ts/u, "a hidden thought leaves a top-level disclosure with its spacer");
+	} finally { shutdown(harness); }
+});
+
+test("Codex picks the newest invocation even when an older parallel tool is still running", async () => {
+	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: false });
+	try {
+		const id = "parallel-older";
+		announce(harness, id, "bash");
+		const older = makeRow("bash", id, { command: "sleep 5" }, harness.definitions.get("bash"));
+		older.setArgsComplete();
+		older.markExecutionStarted();
+		const latest = bash(harness, "printf first\nprintf second", "firstsecond");
+		harness.chat.children = [older, latest];
+		const draw = () => drawn(harness.chat.render(PI_WIDTH));
+		assert.deepEqual(draw(), asPi(["▸ 2 tool calls · Ran printf first …"]));
+		older.updateResult({ ...text("(no output)"), isError: false } as never, false);
+		assert.deepEqual(draw(), asPi(["▸ Ran 2 commands"]));
+	} finally { shutdown(harness); }
+});
+
+for (const restored of [false, true]) test(`Codex keeps notices between independent tool groups (restored=${restored})`, async () => {
+	const ids = ["before-one", "before-two", "after-one", "after-two"];
+	const branch = [{ type: "message", message: { role: "assistant", stopReason: "toolUse",
+		content: ids.map((id) => ({ type: "toolCall", id, name: "bash", arguments: {} })) } }];
+	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: true, ...(restored ? { branch } : {}) });
+	try {
+		const rows = ids.map((id) => {
+			const row = makeRow("bash", id, { command: `printf ${id}` }, harness.definitions.get("bash"));
+			row.updateResult({ ...text(id), isError: false } as never, false);
+			return row;
+		});
+		harness.chat.children = [...rows.slice(0, 2), new Text("Cache miss: 83k tokens re-billed", 1, 0), ...rows.slice(2)];
+		const summary = restored ? "2 tool calls" : "Ran 2 commands";
+		const draw = () => drawn(harness.chat.render(PI_WIDTH)).filter(Boolean);
+		assert.deepEqual(draw(), [` ▸ ${summary}`, " Cache miss: 83k tokens re-billed", ` ▸ ${summary}`]);
+		rows[2]!.setExpanded(true);
+		assert.doesNotMatch(draw().join("\n"), /printf before-/u);
+		assert.match(draw().join("\n"), /printf after-one[\s\S]*printf after-two/u);
+	} finally { shutdown(harness); }
+});
+
+for (const reason of ["startup", "reload"]) test(`Codex preserves prose while folding saved calls on ${reason}`, async () => {
+	const withCalls = (text: string, ...ids: string[]) => ({
+		role: "assistant", stopReason: ids.length ? "toolUse" : "stop",
+		content: [{ type: "text", text }, ...ids.map((id) => ({ type: "toolCall", id, name: "bash", arguments: {} }))],
+	});
+	const first = withCalls("First intermediate update.", "old-shell", "old-write");
+	const second = withCalls("Second intermediate update.", "old-read");
+	const next = withCalls("Another intermediate update.", "old-other");
+	const branch = [first, second, next].map((message) => ({ type: "message", message }));
+	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: false, reason, branch });
+	try {
+		const message = (value: ReturnType<typeof withCalls>) => new AssistantMessageComponent(value as never);
+		const saved = (id: string, name: string, args: object, output: string) => {
+			const row = makeRow(name, id, args, harness.definitions.get(name));
+			row.updateResult({ ...text(output), isError: false } as never, false);
+			return row;
+		};
+		const shell = saved("old-shell", "bash", { command: "printf saved" }, "saved shell stdout");
+		const write = saved("old-write", "write", { path: "note.txt", content: "saved write content" }, "Wrote note.txt");
+		const read = saved("old-read", "read", { path: "old.md" }, "saved read content");
+		const other = saved("old-other", "bash", { command: "printf other" }, "other saved stdout");
+		announce(harness, "new-shell", "bash");
+		const live = makeRow("bash", "new-shell", { command: "printf fresh" }, harness.definitions.get("bash"));
+		live.markExecutionStarted();
+		live.updateResult({ ...text("fresh live stdout"), isError: false } as never, true);
+		harness.chat.children = [
+			new UserMessageComponent("Earlier prompt"), message(first), shell, write, message(second), read,
+			message(withCalls("Earlier final answer.")), new UserMessageComponent("Another prompt"), message(next), other,
+			message(withCalls("Another final answer.")), new UserMessageComponent("New prompt"), live,
+		];
+		const draw = () => drawn(harness.chat.render(PI_WIDTH)).join("\n");
+		assert.match(draw(), /Earlier prompt[\s\S]*▸ 3 tool calls[\s\S]*Earlier final answer\.[\s\S]*Another prompt[\s\S]*▸ 1 tool call[\s\S]*Another final answer\./u);
+		assert.match(draw(), /First intermediate update\.[\s\S]*Second intermediate update\.\n ▸ 3 tool calls/u);
+		assert.match(draw(), /Another intermediate update\.\n ▸ 1 tool call/u);
+		assert.doesNotMatch(draw(), /saved shell stdout|saved read content|saved write content|other saved stdout/u);
+		assert.match(draw(), /▸ Running printf fresh/u);
+		assert.doesNotMatch(draw(), /fresh live stdout/u);
+		assert.match(draw(), /^ ▸ 3 tool calls$/mu, "saved top-level controls use the same margin");
+		const click = (header: string) => {
+			const lines = harness.chat.render(PI_WIDTH);
+			const y = lines.findIndex((line) => stripTerminalSequences(line).includes(header));
+			assert.ok(y >= 0);
+			const chat = harness.chat as unknown as { handleMouse(event: object): { handled?: boolean } | undefined };
+			assert.equal(chat.handleMouse({ type: "click", button: "left", x: 6, y, width: PI_WIDTH, height: lines.length })?.handled, true);
+		};
+		click("▸ 3 tool calls");
+		assert.match(draw(), /First intermediate update\.[\s\S]*Second intermediate update\.\n ▾ 3 tool calls\n ▸ Ran printf saved\n ▸ write note.txt\n ▸ Read old.md/u);
+		assert.equal(draw().match(/First intermediate update\./gu)?.length, 1, "opening does not duplicate the saved prose");
+		assert.doesNotMatch(draw(), /saved shell stdout|saved read content|saved write content|other saved stdout/u, "opening the group reveals only labels");
+		click("▸ Ran printf saved");
+		assert.match(draw(), /▾ Ran printf saved[\s\S]*saved shell stdout/u);
+		assert.doesNotMatch(draw(), /saved read content|saved write content|other saved stdout/u);
+		click("▾ Ran printf saved");
+		assert.doesNotMatch(draw(), /saved shell stdout/u);
+		click("▾ 3 tool calls");
+		assert.match(draw(), /First intermediate update\.[\s\S]*Second intermediate update\.\n ▸ 3 tool calls/u);
+		assert.doesNotMatch(draw(), /saved shell stdout/u);
+	} finally { shutdown(harness); }
+});
+
+for (const reason of ["live", "startup", "reload"]) test(`Codex keeps progress visible above Worked for on ${reason}`, async () => {
+	const command = "printf saved";
+	const assistant = (content: unknown[], stopReason: string) => ({ role: "assistant", content, stopReason });
+	const progress = assistant([{ type: "text", text: "Checking." }, { type: "toolCall", id: "timed-work", name: "bash", arguments: { command } }], "toolUse");
+	const final = assistant([{ type: "text", text: "Done." }], "stop");
+	const entry = (timestamp: string, message: object) => ({ type: "message", timestamp, message });
+	const branch = [entry("2026-01-01T12:00:00Z", { role: "user" }), entry("2026-01-01T12:00:04Z", progress), entry("2026-01-01T12:00:15Z", final)];
+	const harness = await loadExtension({ style: "codex" }, reason === "live"
+		? { tui: true, idle: false }
+		: { tui: true, idle: true, reason, branch });
+	try {
+		const row = makeRow("bash", "timed-work", { command }, harness.definitions.get("bash"));
+		row.updateResult({ ...text("timed stdout"), isError: false } as never, false);
+		harness.chat.children = [new UserMessageComponent("Run it."), new AssistantMessageComponent(progress as never), row];
+		const lines = () => drawn(harness.chat.render(PI_WIDTH));
+		const draw = () => lines().join("\n");
+		const click = (label: string, handled = true) => {
+			const y = harness.chat.render(PI_WIDTH).findIndex((line) => stripTerminalSequences(line).includes(label));
+			assert.ok(y >= 0, label);
+			const chat = harness.chat as unknown as { handleMouse(event: object): { handled?: boolean } | undefined };
+			assert.equal(chat.handleMouse({ type: "click", button: "left", x: 5, y, width: PI_WIDTH, height: lines().length + 2 })?.handled === true, handled);
+		};
+		if (reason === "live") {
+			assert.match(draw(), / • Checking\.\n ▸ Ran printf saved/u);
+			assert.doesNotMatch(draw(), /timed stdout/u, "the live transcript keeps a settled command folded");
+			click("▸ Ran printf saved");
+			assert.match(draw(), /timed stdout/u);
+		}
+		harness.chat.children.push(new AssistantMessageComponent(final as never));
+		if (reason === "live") harness.handlers.get("agent_end")!({}, { sessionManager: { getBranch: () => branch } });
+		const focused = (label: string) => {
+			const row = harness.chat.render(PI_WIDTH).find((line) => stripTerminalSequences(line).includes(label));
+			assert.ok(row, label);
+			return row.includes(theme.bold(colorizeRgb(theme, { r: 99, g: 168, b: 248 }, "")).split("\x1b[39m")[0]!);
+		};
+		const collapsed = /Checking\.\n +▸ Worked for 15s • .*\n[\s\S]*Done\./u;
+		assert.match(draw(), collapsed);
+		assert.doesNotMatch(draw(), /timed stdout|1 tool call/u);
+		const beforeHeader = lines().slice(0, lines().findIndex((line) => line.includes("▸ Worked for")));
+		click("▸ Worked for");
+		assert.deepEqual(lines().slice(0, lines().findIndex((line) => line.includes("▾ Worked for"))), beforeHeader, "opening does not move the progress or add a gap");
+		assert.equal(focused("▾ Worked for"), true);
+		if (reason === "live") {
+			assert.match(draw(), /▾ Ran printf saved[\s\S]*timed stdout/u, "the saved call retains its local open state, not the outer turn");
+			click("▾ Ran printf saved");
+		}
+		assert.match(draw(), / • Checking\.\n ▾ Worked for 15s • .*\n ▸ Ran printf saved/u);
+		assert.equal(draw().match(/Checking\./gu)?.length, 1, "opening does not duplicate progress");
+		assert.doesNotMatch(draw(), /timed stdout|1 tool call/u);
+		assert.equal(focused("▸ Ran printf saved"), reason === "live");
+		click("▾ Worked for");
+		assert.match(draw(), collapsed);
+		assert.equal(focused("▸ Worked for"), false, "folding the completed turn restores the normal color");
+		click("▸ Worked for");
+		assert.equal(focused("▾ Worked for"), true);
+		click("▸ Ran printf saved");
+		assert.match(draw(), /▾ Ran printf saved[\s\S]*timed stdout/u);
+		assert.equal(focused("▾ Ran printf saved"), true);
+		assert.equal(focused("▾ Worked for"), false);
+		click("Done.", false);
+		assert.equal(focused("▾ Ran printf saved"), false, "clicking outside a disclosure clears focus");
+		click("▾ Ran printf saved");
+		assert.doesNotMatch(draw(), /timed stdout/u);
+		assert.equal(focused("▸ Ran printf saved"), true, "focus stays on the collapsed tool");
+		row.setExpanded(true);
+		assert.match(draw(), /Checking\.\n +▾ Worked for 15s[\s\S]*timed stdout/u, "Pi's global expand opens details without moving the progress");
+		row.setExpanded(false);
+		assert.match(draw(), collapsed);
+		assert.doesNotMatch(draw(), /timed stdout/u);
+	} finally { shutdown(harness); }
+});
+
+test("Codex replays commentary between separate collapsed activity blocks", async () => {
+	const step = (id: string, command: string, prose?: string) => ({ role: "assistant", stopReason: "toolUse", content: [
+		...(prose ? [{ type: "text", text: prose }] : []), { type: "toolCall", id, name: "bash", arguments: { command } },
+	] });
+	const search = step("search", "rg test README.md", "Checking the files.");
+	const node = step("node", "node check.js");
+	const shell = step("shell", "printf first; sleep 4; printf second", "Checking the output order.");
+	const final = { role: "assistant", stopReason: "stop", content: [{ type: "text", text: "Finished." }] };
+	const branch = [{ role: "user" }, search, node, shell, final].map((message, index) => ({
+		type: "message", message, timestamp: new Date(index * 1000).toISOString(),
+	}));
+	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: true, reason: "reload", branch });
+	try {
+		const make = (message: ReturnType<typeof step>, output: string, isError = false) => {
+			const call = message.content.at(-1) as { id: string; arguments: { command: string } };
+			const row = makeRow("bash", call.id, call.arguments, harness.definitions.get("bash"));
+			row.updateResult({ ...text(output), isError } as never, false);
+			return row;
+		};
+		const a = make(search, "search output\nCommand exited with code 1", true);
+		const b = make(node, "node output\nCommand exited with code 1", true);
+		const c = make(shell, "shell output");
+		harness.chat.children = [new UserMessageComponent("Run the comparison."), new AssistantMessageComponent(search as never), a,
+			new AssistantMessageComponent(node as never), b, new AssistantMessageComponent(shell as never), c, new AssistantMessageComponent(final as never)];
+		const draw = () => drawn(harness.chat.render(PI_WIDTH)).join("\n");
+		const click = (label: string) => {
+			const lines = harness.chat.render(PI_WIDTH);
+			const y = lines.findIndex((line) => stripTerminalSequences(line).includes(label));
+			assert.ok(y >= 0, label);
+			const chat = harness.chat as unknown as { handleMouse(event: object): { handled?: boolean } | undefined };
+			assert.equal(chat.handleMouse({ type: "click", button: "left", x: 5, y, width: PI_WIDTH, height: lines.length })?.handled, true);
+		};
+		assert.match(draw(), /Checking the files\.\n ▸ Worked for 4s[\s\S]*Finished\./u);
+		assert.doesNotMatch(draw(), /Checking the output order|tool calls|shell output/u);
+		click("▸ Worked for");
+		assert.match(draw(), / • Checking the files\.\n ▾ Worked for 4s.*\n ▸ 2 tool calls · Ran node check\.js \(exit 1\)\n\n • Checking the output order\.\n ▸ Ran printf first; sleep 4; printf second[\s\S]*Finished\./u);
+		assert.doesNotMatch(draw(), /3 tool calls|1 tool call|Searched for test|search output|node output|shell output/u);
+		click("▸ 2 tool calls");
+		assert.match(draw(), /▾ 2 tool calls[^\n]*\n ▸ Searched for test[^\n]*\n ▸ Ran node check\.js[^\n]*\n\n • Checking the output order\./u);
+		assert.doesNotMatch(draw(), /search output|node output|shell output/u);
+		click("▸ Ran node check.js");
+		assert.match(draw(), /\n ▾ Ran node check\.js \(exit 1\)\n {3}\$ node check\.js\n {3}node output\n {3}✗ \(1\)\n/u);
+		assert.doesNotMatch(draw(), /search output|shell output/u);
+		for (const width of WIDTHS) for (const line of harness.chat.render(width)) {
+			assert.ok(visibleWidth(line) <= width, `open call at width ${width}`);
+		}
+		click("▸ Ran printf first");
+		assert.match(draw(), /▾ Ran printf first[\s\S]*shell output/u, "a single command opens its output directly");
+		click("▾ 2 tool calls");
+		assert.doesNotMatch(draw(), /node output/u);
+		assert.match(draw(), /Checking the output order\.[\s\S]*shell output/u, "folding one block does not fold the other");
+	} finally { shutdown(harness); }
+});
+
+test("Codex aligns the first and later thoughts inside replayed work", async () => {
+	const step = (id: string, description: string) => ({ role: "assistant", stopReason: "toolUse", content: [
+		{ type: "thinking", thinking: description }, { type: "toolCall", id, name: "bash", arguments: { command: `printf ${id}` } },
+	] });
+	const first = step("first", "First thought");
+	const second = step("second", "Later thought");
+	const final = { role: "assistant", stopReason: "stop", content: [{ type: "text", text: "Done." }] };
+	const branch = [{ role: "user" }, first, second, final].map((message, index) => ({
+		type: "message", message, timestamp: new Date(index * 1000).toISOString(),
+	}));
+	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: true, reason: "reload", branch });
+	try {
+		const make = (id: string) => {
+			const row = makeRow("bash", id, { command: `printf ${id}` }, harness.definitions.get("bash"));
+			row.updateResult({ ...text(id), isError: false } as never, false);
+			return row;
+		};
+		const a = make("first");
+		const b = make("second");
+		harness.chat.children = [new UserMessageComponent("Run both."), new AssistantMessageComponent(first as never), a,
+			new AssistantMessageComponent(second as never), b, new AssistantMessageComponent(final as never)];
+		const draw = () => drawn(harness.chat.render(PI_WIDTH)).join("\n");
+		assert.doesNotMatch(draw(), /First thought|Later thought/u);
+		a.setExpanded(true);
+		b.setExpanded(true);
+		assert.match(draw(), /\n ▾ Worked for 3s.*\n ▾ Ran 2 commands[\s\S]*\n First thought\n ▾ Ran printf first[\s\S]*\n Later thought\n ▾ Ran printf second[\s\S]*\n • Done\./u);
 	} finally { shutdown(harness); }
 });
 
@@ -366,7 +762,7 @@ test("lone reads, searches, and listings head their rows with Codex's exploratio
 test("Codex bullets are Codex's: green on success, neutral on shell exit, dim on a patch, never Pi's own dot", async () => {
 	const harness = await loadExtension({ style: "codex" }, { tui: true, idle: true });
 	try {
-		const bulletOf = (lines: string[]) => lines.find((line) => line.includes("•"))!;
+		const bulletOf = (lines: readonly string[]) => lines.find((line) => line.includes("•"))!;
 		const ok = bulletOf(bash(harness, "true", "ok").render(100));
 		const bad = bulletOf(bash(harness, "false", "Command exited with code 1", true).render(100));
 		const custom = bulletOf(finished(harness, "web_search", {}, text("unavailable"), true).render(100));
@@ -417,17 +813,16 @@ test("Codex exploration separates neutral numeric exits from red Pi failures", a
 		const aborted = bash(harness, "cat aborted.txt", "Command aborted", true);
 		const header = (rows: unknown[]) => {
 			harness.chat.children = rows;
-			return harness.chat.render(PI_WIDTH).find((line) => stripTerminalSequences(line).includes("• Explored"))!;
+			return harness.chat.render(PI_WIDTH).find((line) => stripTerminalSequences(line).includes("tool calls"))!;
 		};
 		const singular = header([numeric, ok]);
-		assert.equal(stripTerminalSequences(singular), " • Explored · 1 nonzero exit");
-		assert.ok(singular.includes(theme.bold(" · 1 nonzero exit")), "numeric exit count is bold and neutral, including search exit 1");
-		assert.equal(stripTerminalSequences(header([numeric, numeric2])), " • Explored · 2 nonzero exits");
+		assert.match(stripTerminalSequences(singular), /2 tool calls · 1 nonzero exit · Read ok.ts/u);
+		assert.ok(singular.includes(theme.fg("dim", " · 1 nonzero exit")), "numeric exit count is neutral, including search exit 1");
+		assert.match(stripTerminalSequences(header([numeric, numeric2])), /2 tool calls · 2 nonzero exits/u);
 		const mixed = header([numeric, readError, grepError, aborted]);
-		assert.equal(stripTerminalSequences(mixed), " • Explored · 1 nonzero exit · 3 failed");
-		assert.ok(mixed.includes(theme.bold(" · 1 nonzero exit")));
-		assert.ok(mixed.includes(theme.bold(theme.fg("error", " · 3 failed"))), "unknown and dedicated-tool failures stay red");
-		assert.equal(stripTerminalSequences(header([readError, aborted])), " • Explored · 2 failed", "unknown failures never imply a nonzero exit");
+		assert.match(stripTerminalSequences(mixed), /4 tool calls · 1 nonzero exit · 3 failed/u);
+		assert.ok(mixed.includes(theme.fg("error", " · 3 failed")), "unknown and dedicated-tool failures stay red");
+		assert.match(stripTerminalSequences(header([readError, aborted])), /2 tool calls · 2 failed/u, "unknown failures never imply a nonzero exit");
 	} finally { shutdown(harness); }
 });
 

@@ -51,14 +51,32 @@ test("Codex keeps platform spelling only for the default key and fits custom or 
 	assert.equal(codexDisclosure(100, false, 4, ""), "     + 4 lines");
 	assert.equal(codexDisclosure(20, false, 4, "ctrl+shift+alt+x"), "     + 4 lines");
 });
-for (const style of ["claude", "codex"]) test(`${style}: real Pi 1.5 rows inject custom app keys`, { skip: !usesNativeChangelog() }, async () => {
+for (const style of ["claude", "codex"]) test(`${style}: real Pi rows inject custom app keys`, { skip: !usesNativeChangelog() }, async () => {
 	const previous = getKeybindings();
 	const harness = await loadExtension({ style }, { idle: true });
 	try {
 		setKeybindings(new KeybindingsManager({ "app.tools.expand": "alt+e" }));
 		const row = makeRow("bash", `host-key-${style}`, { command: "seq 20" }, harness.definitions.get("bash"));
 		row.updateResult({ ...text(Array.from({ length: 20 }, (_, index) => `line ${index}`).join("\n")), isError: false } as never);
-		assert.match(row.render(100).map(stripTerminalSequences).join("\n"), /alt\+e to expand/u);
+		const modifier = process.platform === "darwin" ? "option" : "alt";
+		assert.ok(row.render(100).map(stripTerminalSequences).join("\n").includes(`${modifier}+e to expand`));
 	} finally { setKeybindings(previous); shutdown(harness); }
 });
+test("Claude exploration follows the host key even with a cached completed group", async () => {
+	const previous = getKeybindings();
+	const harness = await loadExtension({ style: "claude" }, { tui: true, idle: true });
+	try {
+		const read = makeRow("read", "group-key", { path: "sample.txt" }, harness.definitions.get("read"));
+		read.updateResult({ ...text("one line"), isError: false } as never);
+		harness.chat.children = [read];
+		const draw = () => harness.chat.render(100).map(stripTerminalSequences).join("\n");
+		assert.match(draw(), /ctrl\+o to expand/u);
+		setKeybindings(new KeybindingsManager({ "app.tools.expand": "alt+e" }));
+		assert.match(draw(), /(?:alt|option)\+e to expand/u);
+		setKeybindings(new KeybindingsManager({ "app.tools.expand": [] }));
+		assert.match(draw(), /click to expand/u);
+		assert.doesNotMatch(draw(), /(?:alt|option)\+e|ctrl\+o/u);
+	} finally { setKeybindings(previous); shutdown(harness); }
+});
+
 test.after(restoreClocks);

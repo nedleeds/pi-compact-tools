@@ -4,11 +4,11 @@ import { stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { Theme } from "@earendil-works/pi-coding-agent";
 import { claudeArgument, claudeOutcome } from "../extensions/compact-tools-claude.ts";
 import { claudeRows } from "../extensions/compact-tools-layout.ts";
-import { announce, loadExtension, makeRow, restoreClocks, shutdown, text } from "./indicator-harness.ts";
+import { advance, announce, loadExtension, makeRow, restoreClocks, shutdown, text } from "./indicator-harness.ts";
 
-// These expectations come from tests/fixtures/claude-code-2.1.312.md, captured
-// from the native UI. Keep them independent of the generated golden recorder.
-const plain = (lines: string[]) => lines.map(stripTerminalSequences).filter((line) => line.trim());
+// Detailed rows follow the earlier reference; current streaming observations are in
+// tests/fixtures/herdr-style-comparison.md. Keep them independent of the golden recorder.
+const plain = (lines: readonly string[]) => lines.map(stripTerminalSequences).filter((line) => line.trim());
 
 test("Claude 2.1.312 Bash chrome and three-line preview match the live reference", async () => {
 	const harness = await loadExtension({ style: "claude" }, { tui: true, idle: true });
@@ -54,12 +54,12 @@ test("a finished Claude exploration is muted and dotless, with only counts bold,
 		// Bold can be disabled by chalk in non-TTY test runners. Observe the theme API
 		// instead of depending on the runner's color settings.
 		const bold = test.mock.method(Theme.prototype, "bold");
-		let rendered: string[];
+		let rendered: readonly string[];
 		try {
 			rendered = harness.chat.render(100);
 			assert.deepEqual(bold.mock.calls.map((call) => call.arguments[0]).filter((value) => value !== "x"), ["1", "1"]);
 		} finally { bold.mock.restore(); }
-		assert.deepEqual(plain(rendered), ["   Searched for 1 pattern, read 1 file (click to expand)"]);
+		assert.deepEqual(plain(rendered), ["   Searched for 1 pattern, read 1 file (ctrl+o to expand)"]);
 		read.setExpanded(true);
 		grep.setExpanded(true);
 		assert.ok(plain(harness.chat.render(100)).some((line) => line.includes("⦁ Read(README.md)")), "Ctrl+O still reveals the rows");
@@ -143,17 +143,17 @@ test("a clicked Claude group drops its cached header when Ctrl+O opens the trans
 		click();
 		assert.ok(plain(harness.chat.render(100)).some((line) => line.includes("Read 1 file")), "local header remains a collapse target");
 		click();
-		assert.deepEqual(plain(harness.chat.render(100)), ["   Read 1 file (click to expand)"]);
+		assert.deepEqual(plain(harness.chat.render(100)), ["   Read 1 file (ctrl+o to expand)"]);
 		click();
 		harness.chat.render(100); // Cache the locally expanded header.
 		row.setExpanded(true);
 		assert.deepEqual(plain(harness.chat.render(100)), [" ⦁ Read(sample.txt)", "   ⎿  Read 2 lines"]);
 		row.setExpanded(false);
-		assert.deepEqual(plain(harness.chat.render(100)), ["   Read 1 file (click to expand)"]);
+		assert.deepEqual(plain(harness.chat.render(100)), ["   Read 1 file (ctrl+o to expand)"]);
 	} finally { shutdown(harness); }
 });
 
-test("Claude follows the last four running Bash rows, then the first three completed rows", async () => {
+test("Claude follows the last five running Bash rows, then the first three completed rows", async () => {
 	const harness = await loadExtension({ style: "claude" }, { tui: true, idle: false });
 	try {
 		const id = "streaming-preview";
@@ -167,9 +167,16 @@ test("Claude follows the last four running Bash rows, then the first three compl
 		const output = Array.from({ length: 5 }, (_, i) => `stream line ${i + 1}`).join("\n");
 		row.updateResult({ ...text(output), isError: false } as never, true);
 		for (const width of [1, 3, 10, 20, 44]) assert.ok(row.render(width).every((line) => visibleWidth(line) <= width), `streaming width ${width}`);
-		assert.deepEqual(plain(row.render(100)), [" ⦁ Bash(stream-fixture)", "   ⎿  stream line 2", "      stream line 3", "      stream line 4", "      stream line 5", "      +1 lines"]);
+		assert.deepEqual(plain(row.render(100)), [" ⦁ Bash(stream-fixture)", "   ⎿  stream line 1", "      stream line 2", "      stream line 3", "      stream line 4", "      stream line 5"]);
+		advance(3000);
+		assert.equal(plain(row.render(100)).at(-1), "      (3s)", "elapsed updates without another output chunk");
+		advance(1000);
+		assert.equal(plain(row.render(100)).at(-1), "      (4s)");
+		const longer = `${output}\nstream line 6\nstream line 7`;
+		row.updateResult({ ...text(longer), isError: false } as never, true);
+		assert.deepEqual(plain(row.render(100)).slice(1), ["   ⎿  stream line 3", "      stream line 4", "      stream line 5", "      stream line 6", "      stream line 7", "      +2 lines", "      (4s)"]);
 		row.setExpanded(true);
-		assert.deepEqual(plain(row.render(100)).slice(1), output.split("\n").map((line, index) => `${index ? "      " : "   ⎿  "}${line}`));
+		assert.deepEqual(plain(row.render(100)).slice(1), longer.split("\n").map((line, index) => `${index ? "      " : "   ⎿  "}${line}`));
 		row.setExpanded(false);
 		harness.handlers.get("tool_execution_end")!({ toolCallId: id, isError: false });
 		row.updateResult({ ...text(output), isError: false } as never, false);

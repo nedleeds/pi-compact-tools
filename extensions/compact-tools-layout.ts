@@ -13,14 +13,16 @@ import { normalizeLineEndings } from "./compact-tools-core.ts";
 import { resolveLanguage } from "./compact-tools-language.ts";
 import { highlightMarkdown } from "./compact-tools-markdown.ts";
 import { paintChrome } from "./compact-tools-palette.ts";
-import type { ToolArgs } from "./compact-tools-types.ts";
+import type { RenderLines, ToolArgs } from "./compact-tools-types.ts";
 
 /**
  * Styles include one outer margin column in their prefixes. Pi 1.1+ can request
  * no outer padding; reclaim that column without changing tree/code indentation.
  * Missing fields and outputPad=1 keep the legacy output byte-for-byte.
  */
-export function outputPadLines(lines: string[], width: number, outputPad?: number): string[] {
+export function outputPadLines(lines: string[], width: number, outputPad?: number): string[];
+export function outputPadLines(lines: RenderLines, width: number, outputPad?: number): RenderLines;
+export function outputPadLines(lines: RenderLines, width: number, outputPad?: number): RenderLines {
 	if (outputPad !== 0) return lines;
 	return lines.map((line) => stripTerminalSequences(line).startsWith(" ")
 		? sliceByColumn(line, 1, Math.max(0, width), true)
@@ -28,13 +30,13 @@ export function outputPadLines(lines: string[], width: number, outputPad?: numbe
 }
 
 class UnpaddedComponent implements Component {
-	private source?: string[];
+	private source?: RenderLines;
 	private width?: number;
-	private lines: string[] = [];
+	private lines: RenderLines = [];
 
 	constructor(private readonly inner: Component) {}
 
-	render(width: number): string[] {
+	render(width: number): RenderLines {
 		const source = this.inner.render(width + 1);
 		if (source !== this.source || width !== this.width) {
 			this.source = source;
@@ -56,14 +58,14 @@ export function withOutputPad(component: Component, outputPad?: number): Compone
 
 export class CachedComponent implements Component {
 	private cachedWidth?: number;
-	private cachedLines?: string[];
+	private cachedLines?: RenderLines;
 
 	constructor(
-		private readonly renderLines: (width: number) => string[],
+		private readonly renderLines: (width: number) => RenderLines,
 		private readonly invalidateSource?: () => void,
 	) {}
 
-	render(width: number): string[] {
+	render(width: number): RenderLines {
 		if (this.cachedWidth !== width || !this.cachedLines) {
 			this.cachedWidth = width;
 			this.cachedLines = this.renderLines(width);
@@ -86,7 +88,7 @@ export class CachedComponent implements Component {
 export class CachedContainer extends Container {
 	private cachedWidth?: number;
 	private cachedKey?: unknown;
-	private cachedLines?: string[];
+	private cachedLines?: RenderLines;
 
 	/** What besides the width the lines depend on, read as each frame is drawn. */
 	protected cacheKey(): unknown {
@@ -114,7 +116,7 @@ export class CachedContainer extends Container {
 		this.clearRenderCache();
 	}
 
-	override render(width: number): string[] {
+	override render(width: number): RenderLines {
 		const key = this.cacheKey();
 		if (this.cachedWidth !== width || this.cachedKey !== key || !this.cachedLines) {
 			this.cachedWidth = width;
@@ -738,13 +740,13 @@ export function renderCodexDiff(
  * when the component draws new ones.
  */
 export class WithinWidth implements Component {
-	private source: string[] | undefined;
+	private source: RenderLines | undefined;
 	private width: number | undefined;
-	private lines: string[] = [];
+	private lines: RenderLines = [];
 
 	constructor(private readonly inner: Component) {}
 
-	render(width: number): string[] {
+	render(width: number): RenderLines {
 		const lines = this.inner.render(width);
 		if (lines !== this.source || width !== this.width) {
 			this.source = lines;

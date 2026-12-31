@@ -11,6 +11,7 @@ import { install } from "@sinonjs/fake-timers";
 import { initTheme, ToolExecutionComponent, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
 import { theme } from "../node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js";
+import { normalizeSnapshotForeground } from "./snapshot-ansi.ts";
 
 export const INDICATOR_INTERVAL_MS = 45;
 /** One whole pulse and a frame past it, so the wrap back to the first frame is pinned too. */
@@ -52,6 +53,14 @@ export function readable(line: string): string {
 	return line.replace(/\x1b/gu, "\\e");
 }
 
+export function snapshotLine(line: string): string {
+	return readable(normalizeSnapshotForeground(line.replace(/\\e(?=\[)/gu, "\x1b")));
+}
+
+export function normalizeIndicatorSnapshot(frames: readonly (readonly string[])[]): string[][] {
+	return frames.map((frame) => frame.map(snapshotLine));
+}
+
 type Handler = (event: any, ctx?: any) => void;
 type Definition = { name: string } & Record<string, unknown>;
 
@@ -60,7 +69,7 @@ export interface Harness {
 	handlers: Map<string, Handler>;
 	requestRenders: () => number;
 	/** Pi's chat, where grouping looks for rows in the Claude style. */
-	chat: { children: unknown[]; render(width: number): string[] };
+	chat: { children: unknown[]; render(width: number): readonly string[] };
 	/** Change the thinking level as Pi does. */
 	setThinkingLevel(level: string): void;
 	/** The slash commands the extension registered, by name. */
@@ -72,7 +81,7 @@ export interface Harness {
 /** Load the extension as Pi does; `tui` binds it to a terminal the way interactive mode would. */
 export async function loadExtension(
 	config: object,
-	options: { tui?: boolean; idle?: boolean; reason?: string } = {},
+	options: { tui?: boolean; idle?: boolean; reason?: string; branch?: readonly unknown[] } = {},
 ): Promise<Harness> {
 	const { Container } = await import("@earendil-works/pi-tui");
 	let level = "medium";
@@ -120,6 +129,7 @@ export async function loadExtension(
 		ui,
 	};
 	if (options.idle !== undefined) ctx.isIdle = () => options.idle;
+	if (options.branch) ctx.sessionManager = { getBranch: () => options.branch };
 	handlers.get("session_start")!({ reason: options.reason ?? "startup" }, ctx as unknown as ExtensionContext);
 	const setThinkingLevel = (next: string) => {
 		const previousLevel = level;
@@ -235,8 +245,8 @@ export function lifecycle(
 	failed: boolean,
 	expanded: boolean,
 	width: number,
-): string[][] {
-	const frames: string[][] = [];
+): (readonly string[])[] {
+	const frames: (readonly string[])[] = [];
 	const snap = (row: Component) => frames.push(row.render(width));
 	announce(harness, id, name);
 	const row = makeRow(name, id, {}, definition);

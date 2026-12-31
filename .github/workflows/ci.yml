@@ -26,13 +26,12 @@ jobs:
       - run: npm run check
 
   compat:
-    # The lockfile pins the newest supported Pi. This job re-runs the same
-    # checks against the oldest version peerDependencies still allows, so a
-    # backward-incompatible API use fails here instead of in a user's terminal.
+    # The check job uses the pinned Pi 1.12.0. Re-run on each older supported
+    # host, including the 1.5.0 peer floor.
     strategy:
       fail-fast: false
       matrix:
-        pi-version: ["0.85.1", "0.99.1", "1.0.0", "1.0.2", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"]
+        pi-version: ["1.5.0", "1.5.1", "1.5.2", "1.6.0", "1.6.1", "1.7.0", "1.8.0", "1.9.0", "1.9.1", "1.10.0", "1.11.0"]
         node-version: ["22.19.0", 24]
     runs-on: ubuntu-latest
     steps:
@@ -44,24 +43,22 @@ jobs:
       - run: npm ci --ignore-scripts
       # Install the host, TUI, and every @earendil-works sibling the host depends
       # on in ONE npm call. Separate --no-save installs can reset earlier ones to
-      # the devDependencies version (1.5.0) or leave nested duplicate copies, which
-      # makes the type checks mix Pi versions. Host releases use caret ranges for
-      # siblings, so pin that family too; otherwise a Pi 1.1 test can load Pi 1.2.
+      # the lockfile version or leave nested copies, mixing Pi versions in the
+      # type checks. Include pi-telemetry, a transitive dependency of pi-ai.
       - name: Install Pi ${{ matrix.pi-version }} family
         env:
           PI_VERSION: ${{ matrix.pi-version }}
         run: |
           family=$(npm view "@earendil-works/pi-coding-agent@$PI_VERSION" dependencies --json | node -e '
             const deps = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-            const names = new Set(["@earendil-works/pi-coding-agent", "@earendil-works/pi-tui"]);
+            const names = new Set(["@earendil-works/pi-coding-agent", "@earendil-works/pi-tui", "@earendil-works/pi-telemetry"]);
             for (const name of Object.keys(deps)) if (name.startsWith("@earendil-works/")) names.add(name);
             console.log([...names].map(name => `${name}@${process.env.PI_VERSION}`).join(" "));
           ')
           echo "Installing: $family"
           npm install --no-save --no-package-lock --ignore-scripts $family
       # Fail before type checking if any copy of a family package, including
-      # nested ones, is not the matrix version, so a silent fallback to 1.5.0
-      # cannot pass as an old host.
+      # nested ones, is not the matrix version.
       - name: Verify Pi ${{ matrix.pi-version }} family
         env:
           PI_VERSION: ${{ matrix.pi-version }}
@@ -72,7 +69,7 @@ jobs:
             const scope = "@earendil-works";
             const expected = process.env.PI_VERSION;
             const host = JSON.parse(fs.readFileSync(`node_modules/${scope}/pi-coding-agent/package.json`, "utf8"));
-            const family = new Set(["pi-coding-agent", "pi-tui"]);
+            const family = new Set(["pi-coding-agent", "pi-tui", "pi-telemetry"]);
             for (const name of Object.keys(host.dependencies)) {
               if (name.startsWith(`${scope}/`)) family.add(name.slice(scope.length + 1));
             }

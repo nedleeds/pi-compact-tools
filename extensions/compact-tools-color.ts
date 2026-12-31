@@ -167,7 +167,7 @@ const BLACK: Rgb = { r: 0, g: 0, b: 0 };
 const WHITE: Rgb = { r: 255, g: 255, b: 255 };
 
 /** The theme's declared appearance; before Pi 0.99, a theme with light text is a dark one. */
-function isDark(theme: Theme): boolean {
+export function isDark(theme: Theme): boolean {
 	const { appearance } = host(theme);
 	if (appearance) return appearance === "dark";
 	const text = themeColorRgb(theme, "text");

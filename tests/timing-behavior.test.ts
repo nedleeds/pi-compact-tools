@@ -7,7 +7,7 @@ import test from "node:test";
 import { advance, animate, announce, CASES, elapse, INDICATOR_INTERVAL_MS, loadExtension, makeRow, restoreClocks, shutdown, text } from "./indicator-harness.ts";
 import { timerClock } from "./indicator-harness.ts";
 
-const plain = (lines: string[]) => lines.map((line) => line.replace(/\x1b\[[0-9;]*m/gu, "")).join("\n");
+const plain = (lines: readonly string[]) => lines.map((line) => line.replace(/\x1b\[[0-9;]*m/gu, "")).join("\n");
 let sequence = 0;
 
 // Claude Code draws no time on a row; its groups show time, tested below.

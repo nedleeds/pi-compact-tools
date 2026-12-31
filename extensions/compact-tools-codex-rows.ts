@@ -462,7 +462,7 @@ export function renderCodexResult(input: ResultInput): Component {
 		draw = (width) => outputResult(input, width);
 		state.codex = { ...state.codex, opens: (width) => opens(input, width) };
 	}
-	// In an opened exploration the group's one "− Show less" closes it, so the call leaves out its own.
+	// A transcript disclosure closes from its own header, so the embedded result needs no footer.
 	const grouped = () => openExplorations.has(input.toolCallId);
 	return new LiveLines(() => (grouped() ? "grouped" : ""), (width) => {
 		const lines = draw(width);

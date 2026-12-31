@@ -10,7 +10,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import {
-	advance, animate, CASES, CUSTOM_CASES, lifecycle, loadExtension, makeRow, MODE_CONFIGS, readable, restoreClocks, shutdown,
+	advance, animate, CASES, CUSTOM_CASES, lifecycle, loadExtension, makeRow, MODE_CONFIGS, normalizeIndicatorSnapshot, readable, restoreClocks, shutdown,
 } from "./indicator-harness.ts";
 
 const GOLDEN_PATH = join(import.meta.dirname, "golden", "indicator.json");
@@ -23,12 +23,12 @@ const recorded: Record<string, string[][]> = {};
 const golden = loadGolden();
 const updating = process.env.UPDATE_GOLDEN === "1";
 
-function check(key: string, frames: string[][]): void {
+function check(key: string, frames: readonly (readonly string[])[]): void {
 	const value = frames.map((frame) => frame.map(readable));
 	recorded[key] = value;
 	if (updating) return;
 	assert.ok(key in golden, `no golden lifecycle for ${key}; rerun with UPDATE_GOLDEN=1 to record it`);
-	assert.deepEqual(value, golden[key], key);
+	assert.deepEqual(normalizeIndicatorSnapshot(value), normalizeIndicatorSnapshot(golden[key]!), key);
 }
 
 let sequence = 0;
@@ -93,7 +93,7 @@ for (const [mode, config] of Object.entries(MODE_CONFIGS)) {
 		harness.handlers.get("tool_execution_start")?.({ toolCallId: id, toolName: "bash", args: CASES.bash!.args });
 		row.markExecutionStarted();
 		row.updateResult({ ...CASES.bash!.partial!, isError: false } as never, true);
-		const frames: string[][] = [row.render(100)];
+		const frames: (readonly string[])[] = [row.render(100)];
 		const click = { type: "click", button: "left", x: 3, y: 1, width: 100, height: frames[0]!.length };
 		const handled = row.handleMouse(click as never);
 		frames.push([`handled: ${handled?.handled === true}`, `expanded: ${(row as unknown as { expanded: boolean }).expanded}`]);

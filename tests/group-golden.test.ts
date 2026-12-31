@@ -19,7 +19,7 @@ const updating = process.env.UPDATE_GOLDEN === "1";
 const golden: Record<string, string[][]> = existsSync(GOLDEN_PATH) ? JSON.parse(readFileSync(GOLDEN_PATH, "utf8")) : {};
 const recorded: Record<string, string[][]> = {};
 
-function check(key: string, frames: string[][]): void {
+function check(key: string, frames: readonly (readonly string[])[]): void {
 	const value = frames.map((frame) => frame.map(readable));
 	recorded[key] = value;
 	if (updating) return;
@@ -37,7 +37,7 @@ type Row = ReturnType<typeof makeRow>;
 
 /** Drives a transcript as Pi does, recording the chat after each step. */
 export class Transcript {
-	readonly frames: string[][] = [];
+	readonly frames: (readonly string[])[] = [];
 	private sequence = 0;
 
 	constructor(readonly harness: Harness, readonly width: number, readonly label: string) {
@@ -157,10 +157,10 @@ export function story(t: Transcript, clicks: readonly [RegExp, RegExp] = [/Read 
 	t.snap();
 }
 
-// Codex opens a group from its "+ Show details" and closes it from the "− Show less" beneath its calls.
+// The full-screen Codex transcript toggles a tool block from its header in either direction.
 const STORIES = {
 	claude: { prefix: "", clicks: undefined },
-	codex: { prefix: "codex/", clicks: [/Show details/u, /Show less/u] as const },
+	codex: { prefix: "codex/", clicks: [/▸ .*tool calls/u, /▾ .*tool calls/u] as const },
 };
 
 for (const [style, { prefix, clicks }] of Object.entries(STORIES)) for (const width of [100, 44]) {

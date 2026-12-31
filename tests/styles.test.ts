@@ -215,7 +215,7 @@ function boundGroups(style: "claude" | "codex" | "compact" = "claude") {
 	return { controller, chat };
 }
 
-test("groups only form in the claude style, and never while silent mode hides the rows", () => {
+test("groups only form in Claude and Codex styles, never while silent mode hides the rows", () => {
 	const rows = [new ToolExecutionComponent("read", { path: "a" }), new ToolExecutionComponent("grep", { pattern: "x" })];
 	const claude = boundGroups("claude");
 	claude.chat.children = rows as unknown as Component[];
@@ -235,7 +235,7 @@ test("groups only form in the claude style, and never while silent mode hides th
 	const codex = boundGroups("codex");
 	codex.chat.children = rows as unknown as Component[];
 	assert.deepEqual(codex.chat.render(80).map(stripTerminalSequences).filter(Boolean),
-		[" • Explored", "   └ Read a", "     Search x", "     + Show details"]);
+		[" ⌕ Explored files"]);
 	codex.controller.dispose();
 
 	const compact = boundGroups("compact");
@@ -244,13 +244,13 @@ test("groups only form in the claude style, and never while silent mode hides th
 	compact.controller.dispose();
 });
 
-test("in the codex style a command joins a group only when Codex would call it exploring", () => {
+test("Codex gives every shell command an activity disclosure while Claude groups exploration", () => {
 	const make = (rows: ToolRowLike[]) => ({ render: () => [`GROUP ${rows.length}`], invalidate() {} });
 	const grouped = (command: string, style: "claude" | "codex") =>
 		(groupChildren([new ToolExecutionComponent("bash", { command })], make, style)[0] as Component).render(80)[0] === "GROUP 1";
 	// Claude Code counts any number of files read; Codex reads one file per command.
 	assert.equal(grouped("cat a.ts b.ts", "claude"), true);
-	assert.equal(grouped("cat a.ts b.ts", "codex"), false);
+	assert.equal(grouped("cat a.ts b.ts", "codex"), true);
 	// Codex reads a numbered sed print; Claude Code does not count sed.
 	assert.equal(grouped("sed -n 1,20p a.ts", "codex"), true);
 	assert.equal(grouped("sed -n 1,20p a.ts", "claude"), false);
@@ -258,7 +258,8 @@ test("in the codex style a command joins a group only when Codex would call it e
 		assert.equal(grouped(command, "codex"), true, command);
 		assert.equal(grouped(command, "claude"), true, command);
 	}
-	assert.equal(grouped("npm test", "codex"), false);
+	assert.equal(grouped("npm test", "codex"), true);
+	assert.equal(grouped("npm test", "claude"), false);
 });
 
 test("a group's classification follows arguments as they stream in", () => {

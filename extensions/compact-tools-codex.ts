@@ -1,6 +1,6 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
-import { normalizeLineEndings } from "./compact-tools-core.ts";
+import { normalizeLineEndings, type RowStatus } from "./compact-tools-core.ts";
 import { parseShell, writesOrRuns } from "./compact-tools-shell.ts";
 import type { ToolArgs } from "./compact-tools-types.ts";
 
@@ -284,6 +284,31 @@ export function exploreActions(name: string, args: ToolArgs): ExploreAction[] | 
 		}
 		default: return undefined;
 	}
+}
+
+/** The inline conversation label in Codex 0.180.0, not the expanded exploration title. */
+export function codexActivityLabel(actions: readonly ExploreAction[] | undefined, command: unknown, status: RowStatus): { text: string; search: boolean } {
+	const action = actions?.length === 1 ? actions[0] : undefined;
+	let running = "Running";
+	let finished = "Ran";
+	let target = typeof command === "string" ? command : "";
+	let search = false;
+	if (action?.kind === "read") {
+		[running, finished, target] = ["Reading", "Read", action.name];
+	} else if (action?.kind === "search" && action.query !== undefined) {
+		[running, finished, target] = ["Searching for", "Searched for", action.path ? `${action.query} in ${action.path}` : action.query];
+		search = true;
+	} else if (action?.kind === "search" && action.path !== undefined) {
+		[running, finished, target] = ["Searching files in", "Searched files in", action.path];
+		search = true;
+	} else if (action?.kind === "list") {
+		[running, finished, target] = ["Listing files in", "Listed files in", action.path ?? "."];
+	}
+	// A compound shell call is one invocation; keep its command, not its last sub-action.
+	const [first = "", second] = normalizeLineEndings(stripTerminalSequences(target)).trimEnd().split("\n", 2);
+	const detail = first.replace(/\p{Cc}/gu, " ").trim();
+	const verb = status === "pending" ? "Pending" : status === "running" ? running : finished;
+	return { text: `${verb}${detail ? ` ${detail}` : ""}${second !== undefined ? " …" : ""}`, search: search && status !== "pending" };
 }
 
 function firstLine(text: string): string {

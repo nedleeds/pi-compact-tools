@@ -1,4 +1,8 @@
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
+import type { Component } from "@earendil-works/pi-tui";
+
+/** Pi 1.6+ shares cached render arrays. Match the host signature, but never mutate them. */
+export type RenderLines = ReturnType<Component["render"]>;
 
 export const SUPPORTED_TOOLS = ["read", "write", "edit", "bash", "powershell", "grep", "find", "ls"] as const;
 export const SUPPORTED_TOOL_SET = new Set<string>(SUPPORTED_TOOLS);

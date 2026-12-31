@@ -5230,11 +5230,11 @@
 	],
 	"claude/group:finished/100": [
 		"",
-		"   {174;210;123}Searched for {b}2{/b} patterns, read {b}2{/b} files, listed {b}1{/b} directory{/}{174;210;123} (click to expand){/}",
+		"   {174;210;123}Searched for {b}2{/b} patterns, read {b}2{/b} files, listed {b}1{/b} directory{/}{174;210;123} (ctrl+o to expand){/}",
 		"",
 		"ROW bash {\"command\":\"npm test\"}",
 		"",
-		"   {174;210;123}Searched for {b}1{/b} pattern{/}{174;210;123} (click to expand){/}",
+		"   {174;210;123}Searched for {b}1{/b} pattern{/}{174;210;123} (ctrl+o to expand){/}",
 		"\\e]133;A\u0007",
 		"\\e]133;B\u0007\\e]133;C\u0007 All done.                                                                                          "
 	],
@@ -5244,7 +5244,7 @@
 		"",
 		"ROW bash {\"command\":\"npm test\"}",
 		"",
-		"   {174;210;123}Searched for {b}1{/b} pattern{/}{174;210;123} (click to expand){/}",
+		"   {174;210;123}Searched for {b}1{/b} pattern{/}{174;210;123} (ctrl+o to expand){/}",
 		"\\e]133;A\u0007",
 		"\\e]133;B\u0007\\e]133;C\u0007 All done.                                  "
 	],
@@ -5272,12 +5272,12 @@
 	],
 	"claude/group:running/100": [
 		"",
-		" {134;73;167}⦁{/} {toolTitle}Reading {b}1{/b} file{/}…{174;210;123} (click to expand){/}",
+		" {134;73;167}⦁{/} {toolTitle}Reading {b}1{/b} file{/}…{174;210;123} (ctrl+o to expand){/}",
 		"{174;210;123}   ⎿  $ cat long.log | tail -5{/}"
 	],
 	"claude/group:running/44": [
 		"",
-		" {134;73;167}⦁{/} {toolTitle}Reading {b}1{/b} file{/}…{174;210;123} (click to expand){/}",
+		" {134;73;167}⦁{/} {toolTitle}Reading {b}1{/b} file{/}…{174;210;123} (ctrl+o to expand){/}",
 		"{174;210;123}   ⎿  $ cat long.log | tail -5{/}"
 	],
 	"claude/group:running/opened/100": [
@@ -5288,12 +5288,12 @@
 	],
 	"claude/group:failed/100": [
 		"",
-		" {error}⦁{/} {toolTitle}Read {b}2{/b} files{/}{174;210;123} (click to expand){/}",
+		" {error}⦁{/} {toolTitle}Read {b}2{/b} files{/}{174;210;123} (ctrl+o to expand){/}",
 		"{174;210;123}   ⎿  {/}{error}Error: ENOENT: gone{/}"
 	],
 	"claude/group:failed/44": [
 		"",
-		" {error}⦁{/} {toolTitle}Read {b}2{/b} files{/}{174;210;123} (click to expand){/}",
+		" {error}⦁{/} {toolTitle}Read {b}2{/b} files{/}{174;210;123} (ctrl+o to expand){/}",
 		"{174;210;123}   ⎿  {/}{error}Error: ENOENT: gone{/}"
 	],
 	"claude/group:failed/opened/100": [
@@ -5304,11 +5304,11 @@
 	],
 	"claude/group:streaming/100": [
 		"",
-		" {134;73;167}⦁{/} {toolTitle}Searching for {b}1{/b} pattern{/}…{174;210;123} (click to expand){/}"
+		" {134;73;167}⦁{/} {toolTitle}Searching for {b}1{/b} pattern{/}…{174;210;123} (ctrl+o to expand){/}"
 	],
 	"claude/group:streaming/44": [
 		"",
-		" {134;73;167}⦁{/} {toolTitle}Searching for {b}1{/b} pattern{/}…{174;210;123} (click to expan{0}…{0}"
+		" {134;73;167}⦁{/} {toolTitle}Searching for {b}1{/b} pattern{/}…{174;210;123} (ctrl+o to expa{0}…{0}"
 	],
 	"claude/group:streaming/opened/100": [
 		"",
@@ -5316,13 +5316,13 @@
 	],
 	"claude/group:exits/100": [
 		"",
-		" {error}⦁{/} {toolTitle}Searched for {b}1{/b} pattern, read {b}2{/b} files{/}{174;210;123} (click to expand){/}",
+		" {error}⦁{/} {toolTitle}Searched for {b}1{/b} pattern, read {b}2{/b} files{/}{174;210;123} (ctrl+o to expand){/}",
 		"{174;210;123}   ⎿  {/}{error}Error: Exit code 1{/}",
 		"{174;210;123}   ⎿  {/}{error}Error: Exit code 2{/}"
 	],
 	"claude/group:exits/44": [
 		"",
-		" {error}⦁{/} {toolTitle}Searched for {b}1{/b} pattern, read {b}2{/b} files{/}{174;210;123} (cl{0}…{0}",
+		" {error}⦁{/} {toolTitle}Searched for {b}1{/b} pattern, read {b}2{/b} files{/}{174;210;123} (ct{0}…{0}",
 		"{174;210;123}   ⎿  {/}{error}Error: Exit code 1{/}",
 		"{174;210;123}   ⎿  {/}{error}Error: Exit code 2{/}"
 	],
@@ -5338,99 +5338,71 @@
 	],
 	"codex/group:finished/100": [
 		"",
-		" {dim}•{/} {b}Explored{/b}",
-		"{dim}   └ {/}{accent}Read {/}a.ts{dim}, {/}b.ts",
-		"{dim}     {/}{accent}Search {/}TODO",
-		"{dim}     {/}{accent}List {/}src",
-		"{dim}     + Show details{/}",
-		"",
-		"ROW bash {\"command\":\"npm test\"}",
-		"",
-		" {dim}•{/} {b}Explored{/b}",
-		"{dim}   └ {/}{accent}Search {/}*.ts",
-		"{dim}     + Show details{/}",
+		" {dim}⌕{/} {dim}Explored files · ran 1 command{/}",
 		"\\e]133;A\u0007",
-		"\\e]133;B\u0007\\e]133;C\u0007 All done.                                                                                          "
+		"\\e]133;B\u0007\\e]133;C\u0007 {dim}• {/}All done.                                                                                        "
 	],
 	"codex/group:finished/44": [
 		"",
-		" {dim}•{/} {b}Explored{/b}",
-		"{dim}   └ {/}{accent}Read {/}a.ts{dim}, {/}b.ts",
-		"{dim}     {/}{accent}Search {/}TODO",
-		"{dim}     {/}{accent}List {/}src",
-		"{dim}     + Show details{/}",
-		"",
-		"ROW bash {\"command\":\"npm test\"}",
-		"",
-		" {dim}•{/} {b}Explored{/b}",
-		"{dim}   └ {/}{accent}Search {/}*.ts",
-		"{dim}     + Show details{/}",
+		" {dim}⌕{/} {dim}Explored files · ran 1 command{/}",
 		"\\e]133;A\u0007",
-		"\\e]133;B\u0007\\e]133;C\u0007 All done.                                  "
+		"\\e]133;B\u0007\\e]133;C\u0007 {dim}• {/}All done.                                "
 	],
 	"codex/group:finished/opened/100": [
 		"",
-		"ROW read {\"path\":\"a.ts\"}",
-		"",
-		"ROW read {\"path\":\"b.ts\"}",
-		"",
-		"ROW read {\"path\":\"a.ts\"}",
-		"",
-		"ROW grep {\"pattern\":\"TODO\"}",
+		" {dim}▾{/} {dim}Explored files · ran 1 command{/}",
+		"{dim} ▾ Read a.ts{/}",
+		"  ROW read {\"path\":\"a.ts\"}",
+		"{dim} ▾ Read b.ts{/}",
+		"  ROW read {\"path\":\"b.ts\"}",
+		"{dim} ▾ Read a.ts{/}",
+		"  ROW read {\"path\":\"a.ts\"}",
+		"{dim} ▾ Searched for TODO{/}",
+		"  ROW grep {\"pattern\":\"TODO\"}",
 		"",
 		" {128;128;128}Looking around{/}                                                                                     ",
-		"",
-		"ROW ls {\"path\":\"src\"}",
-		"",
-		"ROW bash {\"command\":\"rg x | head\"}",
-		"{dim}     − Show less{/}",
-		"",
-		"ROW bash {\"command\":\"npm test\"}",
-		"",
-		"ROW find {\"pattern\":\"*.ts\"}",
-		"{dim}     − Show less{/}",
+		"{dim} ▾ Listed files in src{/}",
+		"  ROW ls {\"path\":\"src\"}",
+		"{dim} ▾ Searched for x{/}",
+		"  ROW bash {\"command\":\"rg x | head\"}",
+		"{dim} ▾ Ran npm test{/}",
+		"  ROW bash {\"command\":\"npm test\"}",
+		"{dim} ▾ Searched for *.ts{/}",
+		"  ROW find {\"pattern\":\"*.ts\"}",
 		"\\e]133;A\u0007",
-		"\\e]133;B\u0007\\e]133;C\u0007 All done.                                                                                          "
+		"\\e]133;B\u0007\\e]133;C\u0007 {dim}• {/}All done.                                                                                        "
 	],
 	"codex/group:running/100": [
 		"",
-		" {134;73;167}•{/} {b}Exploring{/b}",
-		"{dim}   └ {/}{accent}Read {/}a.ts{dim}, {/}long.log",
-		"{dim}     + Show details{/}"
+		" {dim}▸{/} {dim}2 tool calls{/}{dim} · Reading long.log{/}"
 	],
 	"codex/group:running/44": [
 		"",
-		" {134;73;167}•{/} {b}Exploring{/b}",
-		"{dim}   └ {/}{accent}Read {/}a.ts{dim}, {/}long.log",
-		"{dim}     + Show details{/}"
+		" {dim}▸{/} {dim}2 tool calls{/}{dim} · Reading long.log{/}"
 	],
 	"codex/group:running/opened/100": [
 		"",
-		"ROW read {\"path\":\"a.ts\"}",
-		"",
-		"ROW bash {\"command\":\"cat long.log | tail -5\"}",
-		"{dim}     − Show less{/}"
+		" {dim}▾{/} {dim}2 tool calls{/}{dim} · Reading long.log{/}",
+		"{dim} ▾ Read a.ts{/}",
+		"  ROW read {\"path\":\"a.ts\"}",
+		"{dim} ▾ Reading long.log{/}",
+		"  ROW bash {\"command\":\"cat long.log | tail -5\"}"
 	],
 	"codex/group:failed/100": [
 		"",
-		" {dim}•{/} {b}Explored{/b}{b}{error} · 1 failed{/}{/b}",
-		"{dim}   └ {/}{accent}Read {/}a.ts",
-		"{dim}     {/}{accent}Read {/}gone.ts{error} (failed){/}",
-		"{dim}     + Show details{/}"
+		" {dim}▸{/} {dim}2 tool calls{/}{error} · 1 failed{/}{dim} · Read gone.ts{/}"
 	],
 	"codex/group:failed/44": [
 		"",
-		" {dim}•{/} {b}Explored{/b}{b}{error} · 1 failed{/}{/b}",
-		"{dim}   └ {/}{accent}Read {/}a.ts",
-		"{dim}     {/}{accent}Read {/}gone.ts{error} (failed){/}",
-		"{dim}     + Show details{/}"
+		" {dim}▸{/} {dim}2 tool calls{/}{error} · 1 failed{/}{dim} · Read gone.ts{/}"
 	],
 	"codex/group:failed/opened/100": [
 		"",
-		"ROW read {\"path\":\"a.ts\"}",
-		"",
-		"ROW read {\"path\":\"gone.ts\"}",
-		"{dim}     − Show less{/}"
+		" {dim}▾{/} {dim}2 tool calls{/}{error} · 1 failed{/}{dim} · Read gone.ts{/}",
+		"{dim} ▾ Read a.ts{/}",
+		"  ROW read {\"path\":\"a.ts\"}",
+		"{dim} ▾ Read gone.ts (failed){/}",
+		"  ROW read {\"path\":\"gone.ts\"}"
 	],
 	"codex/group:streaming/100": [
 		"",
@@ -5446,29 +5418,22 @@
 	],
 	"codex/group:exits/100": [
 		"",
-		" {dim}•{/} {b}Explored{/b}{b} · 2 nonzero exits{/b}",
-		"{dim}   └ {/}{accent}Search {/}missing{dim} in {/}src{dim} (exit 1){/}",
-		"{dim}     {/}{accent}Read {/}gone.txt{error} (exit 2){/}",
-		"{dim}     {/}{accent}Read {/}a.ts{dim}, {/}b.ts",
-		"{dim}     + Show details{/}"
+		" {dim}▸{/} {dim}4 tool calls{/}{dim} · 2 nonzero exits{/}{dim} · Read b.ts{/}"
 	],
 	"codex/group:exits/44": [
 		"",
-		" {dim}•{/} {b}Explored{/b}{b} · 2 nonzero exits{/b}",
-		"{dim}   └ {/}{accent}Search {/}missing{dim} in {/}src{dim} (exit 1){/}",
-		"{dim}     {/}{accent}Read {/}gone.txt{error} (exit 2){/}",
-		"{dim}     {/}{accent}Read {/}a.ts{dim}, {/}b.ts",
-		"{dim}     + Show details{/}"
+		" {dim}▸{/} {dim}4 tool calls{/}{dim} · 2 nonzero exits{/}{dim} · Read b.{0}…{0}"
 	],
 	"codex/group:exits/opened/100": [
 		"",
-		"ROW bash {\"command\":\"rg missing src\"}",
-		"",
-		"ROW bash {\"command\":\"cat gone.txt\"}",
-		"",
-		"ROW read {\"path\":\"src/a.ts\"}",
-		"",
-		"ROW read {\"path\":\"lib/b.ts\"}",
-		"{dim}     − Show less{/}"
+		" {dim}▾{/} {dim}4 tool calls{/}{dim} · 2 nonzero exits{/}{dim} · Read b.ts{/}",
+		"{dim} ▾ Searched for missing in src (exit 1){/}",
+		"  ROW bash {\"command\":\"rg missing src\"}",
+		"{dim} ▾ Read gone.txt (exit 2){/}",
+		"  ROW bash {\"command\":\"cat gone.txt\"}",
+		"{dim} ▾ Read a.ts{/}",
+		"  ROW read {\"path\":\"src/a.ts\"}",
+		"{dim} ▾ Read b.ts{/}",
+		"  ROW read {\"path\":\"lib/b.ts\"}"
 	]
 }

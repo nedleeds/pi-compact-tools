@@ -446,9 +446,32 @@ function renderRowResult(
 			completion: nestedSummary ? renderControls(theme, state, false, ctx.isError, undefined, undefined, nestedSummary, CODEX_INDENT, CODEX_INDENT) : undefined,
 		});
 	} else if (isClaude()) {
-		const container = new CachedContainer();
 		const completion = nestedSummary ? renderControls(theme, state, false, ctx.isError, undefined, undefined, nestedSummary, CLAUDE_INDENT, CLAUDE_INDENT) : undefined;
-		container.addChild(renderClaudeResult(name, ctx.args, result, options, theme, ctx.isError, state.expanded === true, output, author, completion, toolExpandKey(ctx)));
+		const body = renderClaudeResult(name, ctx.args, result, options, theme, ctx.isError, state.expanded === true, output, author, completion, toolExpandKey(ctx));
+		const started = state.startedAt;
+		const showElapsed = options.isPartial && !state.expanded && kind === "shell" && output.trim() && output.trim() !== "(no output)";
+		// Keep output layout cached independently of the clock. Pi has no Claude background shortcut.
+		const container = showElapsed && started !== undefined ? new class extends CachedContainer {
+			private seconds = 0;
+
+			protected override cacheKey(): number {
+				this.seconds = runtime.canRun(ctx.toolCallId) ? Math.floor((Date.now() - started!) / 1000) : 0;
+				return this.seconds >= 2 ? this.seconds : 0;
+			}
+
+			constructor() {
+				super();
+				this.addChild(body);
+				this.addChild({
+					render: () => {
+						if (this.seconds < 2) return [];
+						const elapsed = this.seconds < 60 ? `${this.seconds}s` : formatDurationMs(this.seconds * 1000);
+						return [chromePainter(theme)(`${CLAUDE_INDENT}(${elapsed})`)];
+					},
+					invalidate() {},
+				});
+			}
+		} : body;
 		component = new WithinWidth(container);
 	} else {
 		if (!options.isPartial && !state.resultLineSummaryComputed) {
@@ -759,6 +782,7 @@ export default function compactTools(pi: ExtensionAPI): void {
 			nestedSummaries.clear();
 		}
 		const branch = ctx.sessionManager?.getBranch?.();
+		groups.restoreBranch(branch ?? []);
 		if (Array.isArray(branch)) nestedSummaries.restoreBranch(branch);
 		// Rows restored from the session are drawn next; while idle none of them is running.
 		if (typeof ctx.isIdle === "function") runtime.setBusy(!ctx.isIdle());
@@ -780,15 +804,23 @@ export default function compactTools(pi: ExtensionAPI): void {
 		}
 		reportFailures(ctx, failures);
 	});
-	// /tree changes the branch without session_start. Fill sibling-branch records
-	// before Pi rebuilds its transcript, while retaining richer same-process deltas.
+	// /tree rebuilds the transcript without session_start. Mark replayed calls
+	// and restore sibling-branch records, retaining richer same-process deltas.
 	pi.on("session_tree", (_event, ctx) => {
 		const branch = ctx.sessionManager?.getBranch?.();
+		groups.restoreBranch(branch ?? []);
 		if (Array.isArray(branch)) nestedSummaries.restoreBranch(branch);
 		runtime.repaint();
 	});
 	pi.on("agent_start", () => runtime.setBusy(true));
-	pi.on("agent_end", () => runtime.setBusy(false));
+	pi.on("agent_end", (_event, ctx) => {
+		runtime.setBusy(false);
+		const branch = ctx?.sessionManager?.getBranch?.();
+		if (Array.isArray(branch)) {
+			groups.restoreBranch(branch);
+			runtime.repaint();
+		}
+	});
 	// The calls of the run going on, read from each update as Pi reads them to make
 	// their rows, and told to extensions before Pi makes them.
 	pi.on("message_update", (event) => noteCalls(event.message));
@@ -818,6 +850,7 @@ export default function compactTools(pi: ExtensionAPI): void {
 		detachUI({ clearTimings: event.reason !== "reload" }, failures);
 		reportFailures(sessionContext, failures);
 		sessionContext = undefined;
+		groups.restoreBranch([]);
 		if (event.reason !== "reload") nestedSummaries.clear();
 		// A reload that keeps the extension sets it again before Pi rebuilds the transcript.
 		if (legacyResolver) clearRowResolver(legacyResolver);

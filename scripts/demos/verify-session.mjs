@@ -17,7 +17,8 @@ const { messages, entries } = runs.at(-1) ?? {};
 assert.ok(messages, "No real Pi session was recorded");
 const results = messages.filter(message => message.role === "toolResult");
 const assistant = messages.filter(message => message.role === "assistant").at(-1);
-assert.ok(assistant?.content.some(block => block.type === "text" && /\bREADY\s*$/.test(block.text)), "Missing final answer");
+const ending = demo === "codex-style" ? /Both shell chunks arrived in order\./ : /\bREADY\s*$/;
+assert.ok(assistant?.content.some(block => block.type === "text" && ending.test(block.text)), "Missing final answer");
 assert.ok(results.every(result => !result.isError), "Unexpected top-level tool failure");
 const expected = demo === "nested-calls" ? ["codemode"] :
   demo === "silent-history" ? [
@@ -25,12 +26,24 @@ const expected = demo === "nested-calls" ? ["codemode"] :
     "read", "bash", "write", "edit", "read", "read", "read", "bash",
   ] :
   demo === "silent-mode" ? ["read", "bash", "edit"] :
+  demo === "codex-style" ? ["read", "read", "bash"] :
     ["bash", "read", "read", "bash", "write", "edit"];
 assert.deepEqual(results.map(result => result.toolName), expected, "Unexpected tool sequence");
 const batches = messages.filter(message => message.role === "assistant")
   .map(message => message.content.filter(block => block.type === "toolCall").length).filter(Boolean);
-if (["overview", "claude-style", "codex-style", "compact-workflow"].includes(demo)) {
+if (["overview", "claude-style", "compact-workflow"].includes(demo)) {
   assert.deepEqual(batches, [4, 2], "Independent tools were not batched into two model requests");
+}
+if (demo === "codex-style") {
+  assert.equal(batches.at(-1), 1, "The streaming command must be standalone");
+  const progress = messages.filter(message => message.role === "assistant" && message.stopReason === "toolUse")
+    .map(message => message.content.filter(block => block.type === "text").map(block => block.text).join(" ").trim())
+    .filter(Boolean);
+  assert.equal(progress.length, 2, "The two reads must not be separated by prose");
+  assert.match(progress[0], /inspect the greeting helper/i);
+  assert.match(progress[1], /shell output arrives in two chunks/i);
+  const output = results.at(-1).content.filter(block => block.type === "text").map(block => block.text).join("\n");
+  assert.match(output, /first chunk\s+second chunk/);
 }
 if (demo === "silent-mode") assert.deepEqual(batches, [2, 1]);
 if (demo === "silent-history") assert.deepEqual(batches, [10, 2, 2, 4]);

@@ -13,7 +13,7 @@ import type { BuiltInDefinition, RenderContext } from "../extensions/compact-too
 import { advance, announce, loadExtension, makeRow, restoreClocks, shutdown, text, CASES, timerClock, elapse } from "./indicator-harness.ts";
 import { theme } from "../node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js";
 
-const plain = (lines: string[]) => lines.map(stripTerminalSequences);
+const plain = (lines: readonly string[]) => lines.map(stripTerminalSequences);
 let sequence = 0;
 function context(id: string, fields: Partial<RenderContext> = {}): RenderContext {
 	return {
@@ -140,8 +140,9 @@ test("final result caches refresh for host duration or padding, and otherwise re
 	} finally { shutdown(harness); }
 });
 
-test("padding wrapper follows live source frames and propagates invalidation", () => {
+test("padding wrapper follows cached source frames without mutating them", () => {
 	let source = [" \x1b[31m한글 😀\x1b[0m"];
+	Object.freeze(source);
 	let invalidations = 0;
 	const inner = { render: () => source, invalidate() { invalidations++; } };
 	assert.equal(withOutputPad(inner), inner);
@@ -150,6 +151,7 @@ test("padding wrapper follows live source frames and propagates invalidation", (
 	assert.deepEqual(plain(component.render(8)), ["한글 😀"]);
 	assert.equal(component.render(8), component.render(8));
 	source = [" updated"];
+	Object.freeze(source);
 	assert.deepEqual(plain(component.render(8)), ["updated"]);
 	component.invalidate(); assert.equal(invalidations, 1);
 });

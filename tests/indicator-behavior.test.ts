@@ -15,7 +15,7 @@ import { paintIndicator } from "../extensions/compact-tools-palette.ts";
 import { theme } from "../node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js";
 import {
 	advance, animate, announce, CASES, CUSTOM_CASES, elapse, INDICATOR_INTERVAL_MS, lifecycle, loadExtension, makeRow, MODE_CONFIGS,
-	readable, restoreClocks, shutdown, text, type Case, type Harness,
+	normalizeIndicatorSnapshot, restoreClocks, shutdown, snapshotLine, text, type Case, type Harness,
 } from "./indicator-harness.ts";
 
 const golden = JSON.parse(readFileSync(join(import.meta.dirname, "golden", "indicator.json"), "utf8")) as Record<string, string[][]>;
@@ -28,7 +28,6 @@ const RUNNING_TICKS = 3 + 15 + 2;
 /** Pi rebuilds a row on each change it makes in lifecycle(): made, expanded, args, complete, started, output, result, toggled. */
 const LIFECYCLE_REBUILDS = 8;
 
-const readableFrames = (frames: string[][]) => frames.map((frame) => frame.map(readable));
 /** A duration the row could only know by having timed its run: Pi's `in 1.234s`, or Codex's dim `• 1.23s`. */
 const withoutDuration = (frame: string[]) => frame.map((line) => line
 	.replace(/ in (?:\d+\.\d{3}s|\d+m \d+s|\d+h \d+m \d+s)/gu, "")
@@ -48,7 +47,7 @@ function assertFinishedLike(actual: string[], live: string[], message: string): 
 
 const goldenFrames = (key: string) => {
 	assert.ok(key in golden, `no golden lifecycle for ${key}`);
-	return golden[key]!;
+	return normalizeIndicatorSnapshot(golden[key]!);
 };
 
 let sequence = 0;
@@ -100,7 +99,7 @@ function customDefinition(key: string, outcome: Case & { author?: object }) {
 }
 
 /** A row's status dot: Pi's own, or Codex's bullet in that style. */
-const dotOf = (lines: string[]) => lines.join("\n").match(/\x1b\[[0-9;]*m[⦁•]/u)?.[0];
+const dotOf = (lines: readonly string[]) => lines.join("\n").match(/\x1b\[[0-9;]*m[⦁•]/u)?.[0];
 const glyphOf = (mode: string) => mode === "codex" ? "•" : undefined;
 /** The dot of a row that waits rather than runs. */
 const PENDING_DOT = dotOf([paintIndicator(theme, "pending", 0)]);
@@ -115,7 +114,7 @@ for (const [mode, config] of Object.entries(MODE_CONFIGS)) {
 						const harness = await loadExtension(config, { tui: true, idle: false });
 						const { definition, calls } = counted(harness, name);
 						const frames = lifecycle(harness, name, nextId("bound"), definition, outcome, failed, expanded, width);
-						assert.deepEqual(readableFrames(frames), goldenFrames(key), key);
+						assert.deepEqual(normalizeIndicatorSnapshot(frames), goldenFrames(key), key);
 						assert.equal(calls(), LIFECYCLE_REBUILDS, `${key}: rebuilt only when Pi changed the row`);
 						assert.equal(harness.requestRenders(), RUNNING_TICKS, `${key}: one frame asked for per running frame`);
 						shutdown(harness);
@@ -133,7 +132,7 @@ for (const [mode, config] of Object.entries(MODE_CONFIGS)) {
 					const goldenKey = `${mode}/custom:${key}/${failed ? "failed" : "done"}/${expanded ? "open" : "closed"}/100`;
 					const harness = await loadExtension(config, { tui: true, idle: false });
 					const frames = lifecycle(harness, name, nextId("custom"), definition, outcome, failed, expanded, 100);
-					assert.deepEqual(readableFrames(frames), goldenFrames(goldenKey), goldenKey);
+					assert.deepEqual(normalizeIndicatorSnapshot(frames), goldenFrames(goldenKey), goldenKey);
 					assert.equal(harness.requestRenders(), RUNNING_TICKS, goldenKey);
 					shutdown(harness);
 				}
@@ -154,7 +153,7 @@ for (const [mode, config] of Object.entries(MODE_CONFIGS)) {
 		harness.handlers.get("tool_execution_end")?.({ toolCallId: rows[0]!.id, isError: false });
 		rows[0]!.row.updateResult({ ...CASES.read!.success, isError: false } as never, false);
 		animate(rows.map(({ row }) => row), 4, 100, (frame) => frames.push(frame));
-		assert.deepEqual(readableFrames(frames), goldenFrames(`${mode}/parallel`));
+		assert.deepEqual(normalizeIndicatorSnapshot(frames), goldenFrames(`${mode}/parallel`));
 		assert.equal(harness.requestRenders(), 8);
 		shutdown(harness);
 	});
@@ -163,11 +162,11 @@ for (const [mode, config] of Object.entries(MODE_CONFIGS)) {
 		const harness = await loadExtension(config, { tui: true, idle: false });
 		const { row } = running(harness, "bash", harness.definitions.get("bash"));
 		row.updateResult({ ...CASES.bash!.partial!, isError: false } as never, true);
-		const frames: string[][] = [row.render(100)];
+		const frames: (readonly string[])[] = [row.render(100)];
 		const handled = row.handleMouse({ type: "click", button: "left", x: 3, y: 1, width: 100, height: frames[0]!.length } as never);
 		frames.push([`handled: ${handled?.handled === true}`, `expanded: ${(row as unknown as { expanded: boolean }).expanded}`]);
 		animate([row], 2, 100, (frame) => frames.push(frame));
-		assert.deepEqual(readableFrames(frames), goldenFrames(`${mode}/click`));
+		assert.deepEqual(normalizeIndicatorSnapshot(frames), goldenFrames(`${mode}/click`));
 		shutdown(harness);
 	});
 
@@ -182,7 +181,7 @@ for (const [mode, config] of Object.entries(MODE_CONFIGS)) {
 						const { definition, calls } = counted(harness, name);
 						const row = restored(name, nextId("restored"), definition, outcome.args, expanded,
 							{ ...(failed ? outcome.failure : outcome.success), isError: failed });
-						const drawn = row.render(width).map(readable);
+						const drawn = row.render(width).map(snapshotLine);
 						if (width === 100) assert.deepEqual(drawn, withoutDuration(live[FINISHED_FRAME]!), `${key}: finished`);
 						else assertFinishedLike(drawn, live[FINISHED_FRAME]!, `${key}: finished`);
 						// Codex draws a patch's bullet dim, and marks a failed one with "✘" rather than a dot.
@@ -198,10 +197,10 @@ for (const [mode, config] of Object.entries(MODE_CONFIGS)) {
 						assert.equal(dotOf(row.render(width)), settled, `${key}: settled dot`);
 						if (command) assert.ok(row.render(width).some((line) => line.includes(failed ? "✗" : "✓")), `${key}: outcome mark`);
 						tick(30);
-						assert.deepEqual(row.render(width).map(readable), drawn, `${key}: never animates`);
+						assert.deepEqual(row.render(width).map(snapshotLine), drawn, `${key}: never animates`);
 						assert.equal(harness.requestRenders(), 0, `${key}: asks for no frames`);
 						row.setExpanded(!expanded);
-						const toggled = row.render(width).map(readable);
+						const toggled = row.render(width).map(snapshotLine);
 						if (width === 100) assert.deepEqual(toggled, withoutDuration(live[TOGGLED_FRAME]!), `${key}: toggled`);
 						else assertFinishedLike(toggled, live[TOGGLED_FRAME]!, `${key}: toggled`);
 						assert.equal(calls(), 4, `${key}: made, expanded, result, toggled`);
@@ -221,7 +220,7 @@ for (const [mode, config] of Object.entries(MODE_CONFIGS)) {
 					const harness = await loadExtension(config, { tui: true, idle: true });
 					const row = restored(name, nextId("restored-custom"), definition, outcome.args, expanded,
 						{ ...(failed ? outcome.failure : outcome.success), isError: failed });
-					assert.deepEqual(row.render(100).map(readable), withoutDuration(goldenFrames(goldenKey)[FINISHED_FRAME]!), goldenKey);
+					assert.deepEqual(row.render(100).map(snapshotLine), withoutDuration(goldenFrames(goldenKey)[FINISHED_FRAME]!), goldenKey);
 					tick(30);
 					assert.equal(harness.requestRenders(), 0, goldenKey);
 					shutdown(harness);
@@ -234,12 +233,12 @@ for (const [mode, config] of Object.entries(MODE_CONFIGS)) {
 		const id = nextId("reloaded");
 		const first = await loadExtension(config, { tui: true, idle: false });
 		const frames = lifecycle(first, "bash", id, first.definitions.get("bash"), CASES.bash!, false, false, 100);
-		assert.deepEqual(readableFrames(frames), goldenFrames(`${mode}/bash/done/closed/100`));
+		assert.deepEqual(normalizeIndicatorSnapshot(frames), goldenFrames(`${mode}/bash/done/closed/100`));
 		first.handlers.get("session_shutdown")!({ reason: "reload" });
 		const second = await loadExtension(config, { tui: true, idle: true, reason: "reload" });
 		const row = restored("bash", id, second.definitions.get("bash"), CASES.bash!.args, false,
 			{ ...CASES.bash!.success, isError: false });
-		assert.deepEqual(row.render(100).map(readable), goldenFrames(`${mode}/bash/done/closed/100`)[FINISHED_FRAME]);
+		assert.deepEqual(row.render(100).map(snapshotLine), goldenFrames(`${mode}/bash/done/closed/100`)[FINISHED_FRAME]);
 		shutdown(second);
 	});
 }

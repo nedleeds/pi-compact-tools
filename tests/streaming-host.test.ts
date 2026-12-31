@@ -50,9 +50,20 @@ for (const publicAPI of [true, false]) for (const style of ["compact", "claude",
 		if (usesNativeChangelog()) assert.equal(updates, 0, "Pi 1.5 defers partial rendering until the next frame");
 		const drawn = chat.render(100).map(stripTerminalSequences).join("\n");
 		assert.match(drawn, style === "compact" ? /Run zz streamed run/u : /zz-streamed-run --path/u,
-			"latest command must leave the exploration group and show its own row (Compact uses a humanized title)");
+			"the latest command replaces the exploration label without stale arguments");
 		assert.doesNotMatch(drawn, /\/initial|\/middle|\/later/u);
-		if (usesNativeChangelog()) assert.equal(updates, 1, "one render per frame, not per streamed delta");
+		if (usesNativeChangelog() && style === "codex") {
+			assert.equal(updates, 0, "the folded activity reads current arguments without rendering the underlying row");
+			row.setExpanded(true);
+			chat.render(100);
+			updates = 0;
+			row.updateArgs({ command: "zz-open --first" });
+			row.updateArgs({ command: "zz-open --latest" });
+			const opened = chat.render(100).map(stripTerminalSequences).join("\n");
+			assert.match(opened, /zz-open --latest/u);
+			assert.doesNotMatch(opened, /--first/u);
+		}
+		if (usesNativeChangelog()) assert.equal(updates, 1, "one render per frame for a visible tool row");
 	} finally {
 		emit("session_shutdown", { reason: "quit" });
 		if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR; else process.env.PI_CODING_AGENT_DIR = previous;

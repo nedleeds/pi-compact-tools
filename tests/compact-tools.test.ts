@@ -73,7 +73,7 @@ import {
 	ThinkingCycleController,
 	type ThinkingPhase,
 } from "../extensions/compact-tools-thinking.ts";
-import { SUPPORTED_TOOLS, type RowState } from "../extensions/compact-tools-types.ts";
+import { SUPPORTED_TOOLS, type RenderLines, type RowState } from "../extensions/compact-tools-types.ts";
 import { fakeTheme, hostResolvesColors, rgb } from "./theme-fixture.ts";
 
 // Tests must never read the developer's real ~/.pi/agent: its settings.json
@@ -275,7 +275,7 @@ test("wraps a render prototype once and hides only while the predicate holds", (
 	}
 	let hidden = true;
 	const hideWhen = (predicate: (row: Row) => boolean) =>
-		(row: Row, width: number, render: (width: number) => string[]) => predicate(row) ? [] : render(width);
+		(row: Row, width: number, render: (width: number) => RenderLines) => predicate(row) ? [] : render(width);
 	assert.equal(patchRender(Row.prototype, hideWhen((row) => hidden && row.label === "tool")), true);
 	// A second install (as after /reload) must not stack another wrapper.
 	assert.equal(patchRender(Row.prototype, () => []), true);
@@ -375,7 +375,7 @@ test("restores hidden rows when silent mode is disposed and preserves the choice
 		stopReason: "error",
 		errorMessage: "400 invalid_request_error",
 	} as never);
-	const visible = (component: { render(width: number): string[] }) =>
+	const visible = (component: { render(width: number): readonly string[] }) =>
 		component.render(80).map((line) => stripTerminalSequences(line).trim()).filter(Boolean);
 	const assistant = new AssistantMessageComponent({
 		content: [{ type: "text", text: "Before call" }, { type: "toolCall", id: "call-1", name: "read", arguments: {} }],

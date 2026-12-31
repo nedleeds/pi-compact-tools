@@ -15,15 +15,15 @@ import type { ToolArgs } from "./compact-tools-types.ts";
  * wrapped to the width first, so a long line counts as the rows it takes.
  */
 export const CLAUDE_OUTPUT_ROWS = 3;
-/** While Bash runs, Claude follows the last four output rows rather than the head. */
-export const CLAUDE_RUNNING_OUTPUT_ROWS = 4;
+/** While Bash runs, Claude Code 2.1.358 previews five output rows rather than the final three. */
+export const CLAUDE_RUNNING_OUTPUT_ROWS = 5;
 /** Rows Claude Code shows of what a write put in the file. */
 export const CLAUDE_WRITE_ROWS = 10;
 /** Lines of context Claude Code keeps around each change in an edit's diff. */
 export const CLAUDE_DIFF_CONTEXT_LINES = 3;
 
 /**
- * Claude Code 2.1.312's chrome: `⏺ Bash(…)`, then `  ⎿  ` with the "⎿" under the
+ * Claude Code 2.1.358's chrome: `⏺ Bash(…)`, then `  ⎿  ` with the "⎿" under the
  * tool's name and the result two columns after it. Pi draws every row one column
  * in, with its own smaller "⦁" dot, so each prefix keeps that geometry one column
  * further right.

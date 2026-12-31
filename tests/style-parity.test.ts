@@ -17,7 +17,7 @@ const ESCAPE = /\x1b\[[0-9;]*m/gu;
 const plain = (line: string) => line.replace(ESCAPE, "");
 /** The escape sequence a line opens with: the color its chrome is drawn in. */
 const leadingColor = (line: string) => line.match(/^\s*(\x1b\[[0-9;]*m)/u)?.[1];
-const dotOf = (lines: string[]) => lines.join("\n").match(/\x1b\[[0-9;]*m[⦁•]/u)?.[0];
+const dotOf = (lines: readonly string[]) => lines.join("\n").match(/\x1b\[[0-9;]*m[⦁•]/u)?.[0];
 
 /** One run of silent mode's activity line: 26 frames on the shared 80 ms clock. */
 const ACTIVITY_BREATH_MS = 26 * 80;
@@ -90,7 +90,7 @@ for (const [styleName, config] of Object.entries(STYLES)) {
 					assert.equal(plain(c.at(-1)!), expanded ? "     − Show less" : "     + Show details", at);
 					if (commandOpened) assert.equal(plain(b.at(-1)!), "     − Show less", at);
 					// The tail under "└" is dim, in the same color for both.
-					const chrome = (lines: string[]) => new Set(lines.slice(2).filter((line) => plain(line).startsWith("   └ ")).map(leadingColor));
+					const chrome = (lines: readonly string[]) => new Set(lines.slice(2).filter((line) => plain(line).startsWith("   └ ")).map(leadingColor));
 					for (const color of chrome(c)) assert.ok(chrome(b).has(color) || chrome(b).size === 0, `${at}: chrome ${JSON.stringify(color)}`);
 					shutdown(harness);
 				}
@@ -119,12 +119,12 @@ for (const [styleName, config] of Object.entries(STYLES)) {
 							assert.match(plain(line), /^( [└│] |   ⎿  |   )/u, `${at}: ${JSON.stringify(plain(line))}`);
 						}
 					}
-					const chrome = (lines: string[]) => new Set(lines.slice(2).filter((line) => /^\s*\x1b\[[0-9;]*m\s*[└│]/u.test(line)).map(leadingColor));
+					const chrome = (lines: readonly string[]) => new Set(lines.slice(2).filter((line) => /^\s*\x1b\[[0-9;]*m\s*[└│]/u.test(line)).map(leadingColor));
 					const builtInChrome = chrome(b);
 					for (const color of chrome(c)) assert.ok(builtInChrome.has(color) || builtInChrome.size === 0, `${at}: chrome ${JSON.stringify(color)}`);
 					if (styleName === "compact") {
 						// The status line reads the same way.
-						const status = (lines: string[]) => plain(lines.at(-1)!).replace(/\d+\.\d{3}s/u, "T").replace(/\(\d+ lines?\)/u, "(N)").replace(/ · .*$/u, " · reason");
+						const status = (lines: readonly string[]) => plain(lines.at(-1)!).replace(/\d+\.\d{3}s/u, "T").replace(/\(\d+ lines?\)/u, "(N)").replace(/ · .*$/u, " · reason");
 						assert.equal(status(c), status(b), `${at}: status line`);
 					} else {
 						assert.match(plain(c[1]!), /^ ⦁ web_search\(query: "pi tui", limit: 3\)$/u, `${at}: Claude Code's call line`);
@@ -207,7 +207,7 @@ for (const [styleName, config] of Object.entries(STYLES)) {
 			const state = silentState();
 			assert.equal(state.enabled && state.active, true, "silent from the start");
 			const hidden = harness.chat.render(100).map(plain);
-			assert.deepEqual(hidden.filter((line) => /[⦁•]/u.test(line)), [], "no tool row, custom or built-in, and no group");
+			assert.deepEqual(hidden.filter((line) => /[⦁•⌕▸]/u.test(line)), [], "no tool row, custom or built-in, and no group");
 			assert.ok(hidden.some((line) => line.includes("The answer.")), "the answer stays");
 			assert.ok(!hidden.some((line) => line.includes("Looking")), "the hand-off turn goes");
 			for (const row of rows) assert.deepEqual(row.render(100), [], "each row draws nothing");
@@ -220,15 +220,17 @@ for (const [styleName, config] of Object.entries(STYLES)) {
 			// tick. At a window boundary at most one frame is deferred, never extra.
 			assert.ok(hiddenFrames <= activityOnly && hiddenFrames >= activityOnly - 1, "only the activity line's quantized frames");
 
-			// Shown again: every row, in the style, with the running call pulsing again.
+			// Shown again in the selected style, including its live activity treatment.
 			state.enabled = false;
 			const shown = harness.chat.render(100).map(plain);
 			const calls = shown.filter((line) => line.includes("⦁"));
 			if (styleName === "compact") {
 				assert.deepEqual(calls.map((line) => line.split(" ").slice(0, 3).join(" ")), [" ⦁ read", " ⦁ grep", " ⦁ web_search", " ⦁ bash"]);
 			} else if (styleName === "codex") {
-				assert.deepEqual(shown.filter((line) => line.includes("•")).map((line) => line.split(" ").slice(0, 4).join(" ")),
-					[" • Explored", " • Called web_search", " • Running cd"]);
+				assert.ok(shown.some((line) => line.includes("⌕ Explored files")));
+				assert.ok(shown.some((line) => line.startsWith(" • Called web_search")));
+				assert.ok(shown.some((line) => line.includes(" • The answer.")));
+				assert.ok(shown.some((line) => line.includes("▸ Running cd")));
 			} else {
 				assert.deepEqual(shown.filter((line) => line.includes("⦁") || line.startsWith("   Searched for"))
 					.map((line) => line.replace(/\(.*$/u, "(")),
@@ -239,7 +241,8 @@ for (const [styleName, config] of Object.entries(STYLES)) {
 				tick();
 				harness.chat.render(100);
 			}
-			assert.ok(harness.requestRenders() > asked, "the running call animates once shown");
+			if (styleName === "codex") assert.deepEqual(harness.chat.render(100).map(plain), shown, "Codex keeps the live transcript static");
+			else assert.ok(harness.requestRenders() > asked, "the running call animates once shown");
 
 			// Hidden and shown again with nothing changed, it draws exactly the same.
 			state.enabled = true;
