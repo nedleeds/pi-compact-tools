@@ -235,7 +235,7 @@ test("groups only form in Claude and Codex styles, never while silent mode hides
 	const codex = boundGroups("codex");
 	codex.chat.children = rows as unknown as Component[];
 	assert.deepEqual(codex.chat.render(80).map(stripTerminalSequences).filter(Boolean),
-		[" ⌕ Explored files"]);
+		[" ▸ Explored files"]);
 	codex.controller.dispose();
 
 	const compact = boundGroups("compact");

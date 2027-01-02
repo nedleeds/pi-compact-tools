@@ -6,12 +6,14 @@ import {
 	type SessionEntry,
 	type Theme,
 } from "@earendil-works/pi-coding-agent";
-import { Container, Markdown, Spacer, Text, stripTerminalSequences, truncateToWidth, type Component } from "@earendil-works/pi-tui";
+import { Container, Markdown, Spacer, Text, stripTerminalSequences, truncateToWidth, visibleWidth, type Component } from "@earendil-works/pi-tui";
 import { CLAUDE_RESULT_PREFIX, claudeFailure, lookHint, lookKind, pathOf, type LookKind } from "./compact-tools-claude.ts";
 import {
 	CODEX_MARGIN,
 	codexActivityLabel,
 	exploreActions,
+	formatCodexChangeCount,
+	formatCodexDuration,
 	openExplorations,
 	shellOutcome,
 	type ExploreAction,
@@ -19,9 +21,10 @@ import {
 import { colorizeRgb, isDark } from "./compact-tools-color.ts";
 import { formatDurationMs, type RowStatus } from "./compact-tools-core.ts";
 import { hookMethod } from "./compact-tools-hook.ts";
-import { getTextResult } from "./compact-tools-invocation.ts";
+import { countEditChanges, getTextResult } from "./compact-tools-invocation.ts";
 import { outputPadLines } from "./compact-tools-layout.ts";
-import { chromePainter, paintIndicator } from "./compact-tools-palette.ts";
+import type { NestedCallSummaries } from "./compact-tools-nested.ts";
+import { chromePainter, completionPainter, paintIndicator } from "./compact-tools-palette.ts";
 import type { ToolRuntime } from "./compact-tools-runtime.ts";
 import { findChat, isKind, isSilent } from "./compact-tools-silent.ts";
 import { captureViewport } from "./compact-tools-viewport.ts";
@@ -29,6 +32,20 @@ import { toolExpandKey, type RenderContext, type ToolArgs } from "./compact-tool
 
 const WIDGET_KEY = "compact-tools-groups";
 type DisclosureKind = "group" | "list" | "call";
+type CaptionLayout = { indent?: number };
+
+// Child calls keep the disclosure column as whitespace; groups own the visible toggle.
+const DISCLOSURE_GUTTER = `${CODEX_MARGIN}  `;
+
+function groupDisclosure(theme: Theme, expanded: boolean): string {
+	return `${CODEX_MARGIN}${chromePainter(theme)(expanded ? "▾" : "▸")} `;
+}
+
+function toolStatus(theme: Theme, status: RowStatus): string {
+	if (status === "success") return theme.fg("success", "✓") + " ";
+	if (status === "error") return theme.fg("error", "✗") + " ";
+	return "";
+}
 
 /** Codex v0.180.0 style.rs and transcript_view/disclosure.rs: bold blue, not a background fill. */
 function highlightDisclosure(theme: Theme, text: string): string {
@@ -51,7 +68,7 @@ export interface ToolRowLike {
 	toolName: string;
 	toolCallId: string;
 	args: unknown;
-	result?: AgentToolResult<unknown> & { isError?: boolean };
+	result?: AgentToolResult<unknown> & { isError?: boolean; durationMs?: number; timestamp?: number };
 	isPartial: boolean;
 	expanded: boolean;
 	/** Present on Pi 1.1+ tool components, absent on legacy hosts. */
@@ -176,6 +193,7 @@ type HeaderCache = {
 	args: unknown[];
 	results: unknown[];
 	partials: boolean[];
+	nestedRevisions?: (object | undefined)[];
 	lines: string[];
 };
 
@@ -368,7 +386,8 @@ export class ToolGroupController {
 	private context: ExtensionContext | undefined;
 	private readonly restoredCalls = new Set<string>();
 	private readonly completedWork = new Map<string, { label: string; count: number }>();
-	private readonly openCalls = new WeakSet<ToolRowLike>();
+	private readonly replayCalls = new WeakMap<ToolRowLike, DisclosureState>();
+	private readonly editCounts = new WeakMap<AgentToolResult<unknown>, ReturnType<typeof countEditChanges>>();
 	private readonly replayLists = new WeakMap<ToolRowLike, DisclosureState>();
 	private readonly states = new WeakMap<object, GroupState>();
 	private readonly workStates = new WeakMap<ToolRowLike, GroupState>();
@@ -379,7 +398,7 @@ export class ToolGroupController {
 	/** Asks the runtime, which knows which run each call belongs to, as the call's own row does. */
 	private readonly canRun: CanRun = (row) => this.runtime.canRun(row.toolCallId);
 
-	constructor(private readonly runtime: ToolRuntime) {}
+	constructor(private readonly runtime: ToolRuntime, private readonly nestedSummaries?: NestedCallSummaries) {}
 
 	restoreBranch(branch: readonly SessionEntry[]): void {
 		this.restoredCalls.clear();
@@ -491,12 +510,9 @@ export class ToolGroupController {
 			const pad = group[0]?.outputPad;
 			// A lead-in affects the gap, not the column: top-level markers share the left margin.
 			const adjacent = proseAbove.length > 0 || previousAssistant?.render(width).some((line) => stripTerminalSequences(line).trim());
-			const lines = this.drawCached(group, width + (pad === 0 ? 1 : 0), expanded, groupState, restored, work);
-			const visible = adjacent ? lines.slice(1) : lines;
-			const theme = this.paint?.theme ?? this.context?.ui.theme;
-			const painted = codex && theme && (!work || expanded) && this.focused?.row === key && this.focused.kind === "group"
-				? visible.map((line) => line ? highlightDisclosure(theme, stripTerminalSequences(line)) : line) : visible;
-			return outputPadLines(painted, width, pad);
+			const focused = codex && (!work || expanded) && this.focused?.row === key && this.focused.kind === "group";
+			const lines = this.drawCached(group, width + (pad === 0 ? 1 : 0), expanded, groupState, restored, work, focused);
+			return outputPadLines(adjacent ? lines.slice(1) : lines, width, pad);
 		};
 		if (!codex) return new ToolGroupComponent(rows, members, state, draw, () => tui.requestRender());
 		const focusGroup = (expanded: boolean) => {
@@ -505,8 +521,7 @@ export class ToolGroupController {
 		if (restored) {
 			const rowSet = new Set<unknown>(rows);
 			const replay = work ? this.replaySections(members, rowSet, opening, tui)
-				: members.filter((member) => !isAssistantProse(member))
-					.map((member) => rowSet.has(member) ? this.replayCall(member as ToolRowLike, tui) : member);
+				: this.replayMembers(members.filter((member) => !isAssistantProse(member)), rowSet, tui, rows.length === 1);
 			return new ToolGroupComponent(rows, replay, state, draw, (expanded) => {
 				focusGroup(expanded);
 				tui.requestRender();
@@ -515,17 +530,43 @@ export class ToolGroupController {
 		// Codex's live tail uses the same disclosure layout as its committed cells.
 		// A single call opens its output; a multi-call block first reveals its members.
 		const rowSet = new Set<unknown>(rows);
-		const live = members.map((member) => !rowSet.has(member) ? present(member)
-			: rows.length === 1 ? this.callOutput(key)
-				: this.replayCall(member as ToolRowLike, tui, this.canRun));
+		const live = rows.length === 1
+			? members.map(member => rowSet.has(member) ? this.callOutput(key) : present(member))
+			: this.replayMembers(members, rowSet, tui, false, this.canRun);
 		return new ToolGroupComponent(rows, live, state, draw, (expanded) => {
 			focusGroup(expanded);
 			if (rows.length === 1) {
 				// Keep the selected command open if subsequent calls join its activity block.
-				if (expanded) this.openCalls.add(key);
-				else this.openCalls.delete(key);
+				this.replayCallState(key).expanded = expanded;
 			}
 			tui.requestRender();
+		});
+	}
+
+	/** A visible assistant caption controls the first following call, not the whole group. */
+	private replayMembers(members: readonly unknown[], rowSet: ReadonlySet<unknown>, tui: { requestRender(): void },
+		showDisclosure: boolean, canRun?: CanRun): unknown[] {
+		let captions: CaptionLayout[] = [];
+		return members.map(member => {
+			if (!rowSet.has(member)) {
+				if (!isKind(member, AssistantMessageComponent)) return member;
+				const assistant = member as Component;
+				const caption: CaptionLayout = {};
+				captions.push(caption);
+				return {
+					render(width) {
+						const lines = assistant.render(width);
+						const first = lines.map(stripTerminalSequences).find(line => line.trim());
+						caption.indent = first === undefined ? undefined : first.length - first.trimStart().length;
+						return lines;
+					},
+					invalidate: () => assistant.invalidate(),
+					handleMouse: event => assistant.handleMouse?.(event),
+				} satisfies Component;
+			}
+			const preceding = captions;
+			captions = [];
+			return this.replayCall(member as ToolRowLike, tui, showDisclosure, canRun, preceding);
 		});
 	}
 
@@ -559,7 +600,7 @@ export class ToolGroupController {
 				replay.push(summary);
 			}
 			if (expanded) {
-				for (const item of segment) replay.push(rowSet.has(item) ? this.replayCall(item as ToolRowLike, tui) : item);
+				replay.push(...this.replayMembers(segment, rowSet, tui, group.length === 1));
 			}
 			segment = [];
 			calls = [];
@@ -591,11 +632,10 @@ export class ToolGroupController {
 		const summary = successful
 			? explored === 0 ? `Ran ${commands}` : ran === 0 ? "Explored files" : `Explored files · ran ${commands}`
 			: `${rows.length} tool calls · ${latest}`;
-		const marker = expanded ? "▾" : latest.startsWith("Search") ? "⌕" : "▸";
-		const label = `${CODEX_MARGIN}${marker} ${summary}`;
-		const line = this.focused?.row === rows[0] && this.focused?.kind === "list"
-			? highlightDisclosure(theme, label) : theme.fg("dim", label);
-		return outputPadLines([truncateToWidth(line, Math.max(1, available), "…")], width, pad);
+		const focused = this.focused?.row === rows[0] && this.focused?.kind === "list";
+		const line = groupDisclosure(theme, expanded)
+			+ (focused ? highlightDisclosure(theme, summary) : theme.fg("dim", summary));
+		return outputPadLines([this.fitCodexSummary(line, available, theme, this.codexDuration(rows), focused)], width, pad);
 	}
 
 	private replayLabel(row: ToolRowLike, canRun: CanRun = () => false): string {
@@ -608,29 +648,99 @@ export class ToolGroupController {
 		return label + (exit !== undefined ? ` (exit ${exit})` : status === "error" ? " (failed)" : "");
 	}
 
-	private replayCall(row: ToolRowLike, tui: { requestRender(): void }, canRun?: CanRun): Component {
+	private paintReplayLabel(row: ToolRowLike, status: RowStatus, theme: Theme, focused: boolean, canRun?: CanRun): string {
+		const paint = (text: string) => focused ? highlightDisclosure(theme, text) : theme.fg("dim", text);
+		const result = row.result;
+		if (row.toolName === "edit" && status === "success" && result) {
+			if (!this.editCounts.has(result)) this.editCounts.set(result, countEditChanges(result));
+			const changes = this.editCounts.get(result);
+			if (changes) {
+				const path = pathOf(argsOf(row));
+				return paint("edit ") + formatCodexChangeCount(theme, changes.added, changes.removed, paint) + (path ? paint(` ${path}`) : "");
+			}
+		}
+		return paint(this.replayLabel(row, canRun));
+	}
+
+	private codexDuration(rows: readonly ToolRowLike[]): string | undefined {
+		let firstStart = Infinity;
+		let lastEnd = -Infinity;
+		for (const row of rows) {
+			if (!row.result || row.isPartial) return undefined;
+			const timing = this.runtime.timing(row.toolCallId);
+			const savedDuration = row.result.durationMs;
+			const duration = timing?.durationMs ?? (savedDuration !== undefined && Number.isFinite(savedDuration) && savedDuration >= 0 ? savedDuration : undefined);
+			if (rows.length === 1 && duration !== undefined) return formatCodexDuration(duration);
+			// A replayed Pi result carries its completion timestamp and measured duration.
+			const end = timing?.endedAt ?? row.result.timestamp;
+			if (end === undefined || !Number.isFinite(end)) return undefined;
+			const start = timing?.endedAt !== undefined ? timing.startedAt : duration === undefined ? undefined : end - duration;
+			if (start === undefined) return undefined;
+			firstStart = Math.min(firstStart, start);
+			lastEnd = Math.max(lastEnd, end);
+		}
+		return firstStart === Infinity ? undefined : formatCodexDuration(lastEnd - firstStart);
+	}
+
+	private fitCodexSummary(line: string, width: number, theme: Theme, duration?: string, focused = false): string {
+		const ellipsis = focused ? highlightDisclosure(theme, " …") : theme.fg("dim", " …");
+		const suffix = duration === undefined ? "" : ` · ${duration}`;
+		const space = width - visibleWidth(suffix);
+		if (suffix && space >= 8) return truncateToWidth(line, space, ellipsis) + completionPainter(theme)(suffix);
+		return truncateToWidth(line, Math.max(1, width), ellipsis);
+	}
+
+	private codexCompletion(row: ToolRowLike, status: RowStatus, theme: Theme, focused: boolean): string | undefined {
+		if (!isCodemode(row) || (status !== "success" && status !== "error")) return undefined;
+		return this.nestedSummaries?.codexHeader(row.toolCallId, theme, status === "error", undefined, focused ? (title) => highlightDisclosure(theme, title) : undefined);
+	}
+
+	private replayCallState(row: ToolRowLike): DisclosureState {
+		let state = this.replayCalls.get(row);
+		if (!state) {
+			state = { expanded: row.expanded, lastHostExpanded: row.expanded };
+			this.replayCalls.set(row, state);
+		} else if (state.lastHostExpanded !== row.expanded) {
+			// Follow a new Ctrl+O transition, not every draw while it stays on.
+			state.expanded = state.lastHostExpanded = row.expanded;
+		}
+		return state;
+	}
+
+	private replayCall(row: ToolRowLike, tui: { requestRender(): void }, showDisclosure: boolean, canRun?: CanRun, captions: readonly CaptionLayout[] = []): Component {
+		const state = this.replayCallState(row);
 		const header: Component = {
 			render: (width) => {
 				const theme = this.paint?.theme ?? this.context?.ui.theme;
 				if (!theme) return [];
-				const marker = row.expanded || this.openCalls.has(row) ? "▾" : "▸";
 				const available = width + (row.outputPad === 0 ? 1 : 0);
-				const label = `${CODEX_MARGIN}${marker} ${this.replayLabel(row, canRun)}`;
-				const line = this.focused?.row === row && this.focused.kind === "call"
-					? highlightDisclosure(theme, label) : theme.fg("dim", label);
-				return outputPadLines([truncateToWidth(line, Math.max(1, available), "…")], width, row.outputPad);
+				const status = memberStatus(row, canRun ?? (() => false));
+				const focused = this.focused?.row === row && this.focused.kind === "call";
+				const completion = this.codexCompletion(row, status, theme, focused);
+				const marker = state.expanded ? "▾" : "▸";
+				let prefix = showDisclosure ? `${CODEX_MARGIN}${theme.fg("dim", marker)} ` : DISCLOSURE_GUTTER;
+				for (let index = captions.length - 1; index >= 0; index--) {
+					const captionIndent = captions[index]?.indent;
+					if (captionIndent === undefined) continue;
+					const indent = captionIndent + (row.outputPad === 0 ? 1 : 0);
+					prefix = " ".repeat(indent) + (indent <= CODEX_MARGIN.length ? theme.fg("dim", marker) + " " : "");
+					break;
+				}
+				const line = prefix
+					+ (completion ?? (toolStatus(theme, status) + this.paintReplayLabel(row, status, theme, focused, canRun)));
+				return outputPadLines([this.fitCodexSummary(line, available, theme, this.codexDuration([row]), focused)], width, row.outputPad);
 			},
 			invalidate() {},
 			handleMouse: (event) => {
-				if (event.type !== "click" || event.button !== "left" || row.expanded) return undefined;
+				if (event.type !== "click" || event.button !== "left") return undefined;
 				captureViewport();
 				this.focused = { row, kind: "call" };
-				if (!this.openCalls.delete(row)) this.openCalls.add(row);
+				state.expanded = !state.expanded;
 				tui.requestRender();
 				return { handled: true };
 			},
 		};
-		if (!row.expanded && !this.openCalls.has(row)) return header;
+		if (!state.expanded) return header;
 		const detail = new Container();
 		detail.addChild(header);
 		detail.addChild(this.callOutput(row));
@@ -674,21 +784,25 @@ export class ToolGroupController {
 	 * expansion, or the theme changes, so those lines are kept. A running group's
 	 * line pulses and counts time, so it is drawn every frame.
 	 */
-	private drawCached(rows: readonly ToolRowLike[], width: number, expanded: boolean, state: GroupState, restored: boolean, work: string | undefined): string[] {
+	private drawCached(rows: readonly ToolRowLike[], width: number, expanded: boolean, state: GroupState, restored: boolean, work: string | undefined, focused: boolean): string[] {
 		const paint = this.paint ?? this.resolvePaint();
 		if (!paint) return [];
 		const expandKey = this.runtime.config.style === "claude" && !expanded
 			? toolExpandKey(rows[0]?.getRenderContext?.(undefined) ?? {}) : "";
-		const cacheKey = `${paint.key}|${expandKey}|${restored}|${work ?? ""}`;
+		const duration = this.runtime.config.style === "codex" && !work ? this.codexDuration(rows) : undefined;
+		const cacheKey = `${paint.key}|${expandKey}|${restored}|${work ?? ""}|${focused}|${duration ?? ""}`;
 		const draw = () => {
-			if (restored) return this.drawRestored(rows, width, expanded, paint.theme, work);
+			if (restored) return this.drawRestored(rows, width, expanded, paint.theme, work, focused, duration);
 			if (this.runtime.config.style === "codex") {
-				return this.drawCodex(rows, width, expanded, paint);
+				return this.drawCodex(rows, width, expanded, paint, focused, duration);
 			}
 			return this.drawClaude(rows, width, expanded, paint, expandKey);
 		};
 		if (!restored && lastRunning(rows, this.canRun)) return draw();
-		if (state.header && headerStill(state.header, rows, cacheKey, width, expanded)) return state.header.lines;
+		const nestedRevisions = this.runtime.config.style === "codex" && rows.some(isCodemode)
+			? rows.map(row => this.nestedSummaries?.revision(row.toolCallId)) : undefined;
+		if (state.header && headerStill(state.header, rows, cacheKey, width, expanded)
+			&& (!nestedRevisions || nestedRevisions.every((revision, index) => revision === state.header?.nestedRevisions?.[index]))) return state.header.lines;
 		const lines = draw();
 		state.header = {
 			paint: cacheKey,
@@ -699,6 +813,7 @@ export class ToolGroupController {
 			args: rows.map((row) => row.args),
 			results: rows.map((row) => row.result),
 			partials: rows.map((row) => row.isPartial),
+			nestedRevisions,
 			lines,
 		};
 		return lines;
@@ -736,28 +851,29 @@ export class ToolGroupController {
 	}
 
 	/** Replayed work opens on demand; keep turn answers and notices outside the disclosure. */
-	private drawRestored(rows: readonly ToolRowLike[], width: number, expanded: boolean, theme: Theme, work?: string): string[] {
+	private drawRestored(rows: readonly ToolRowLike[], width: number, expanded: boolean, theme: Theme, work: string | undefined, focused: boolean, duration?: string): string[] {
 		if (work) {
 			const label = `${CODEX_MARGIN}${expanded ? "▾" : "▸"} ${work}`;
-			return ["", truncateToWidth(theme.fg("dim", label), Math.max(1, width), "…")];
+			return ["", truncateToWidth(focused ? highlightDisclosure(theme, label) : theme.fg("dim", label), Math.max(1, width), "…")];
 		}
 		const failed = rows.filter((row) => row.result?.isError && !row.isPartial).length;
 		const count = `${rows.length} tool ${rows.length === 1 ? "call" : "calls"}`;
-		const line = theme.fg("dim", `${CODEX_MARGIN}${expanded ? "▾" : "▸"} ${count}`)
+		const line = groupDisclosure(theme, expanded)
+			+ (focused ? highlightDisclosure(theme, count) : theme.fg("dim", count))
 			+ (failed ? theme.fg("error", ` · ${failed} failed`) : "");
-		return ["", truncateToWidth(line, Math.max(1, width), "…")];
+		return ["", this.fitCodexSummary(line, width, theme, duration, focused)];
 	}
 
 	/** Codex 0.180.0's full-screen tool summary (transcript_view/turn_details.rs). */
-	private drawCodex(rows: readonly ToolRowLike[], width: number, expanded: boolean, { theme }: Paint): string[] {
+	private drawCodex(rows: readonly ToolRowLike[], width: number, expanded: boolean, { theme }: Paint, focused: boolean, duration?: string): string[] {
 		const latest = rows.at(-1)!;
 		const latestStatus = memberStatus(latest, this.canRun);
+		const completion = rows.length === 1 ? this.codexCompletion(latest, latestStatus, theme, focused) : undefined;
+		if (completion) return ["", this.fitCodexSummary(groupDisclosure(theme, expanded) + completion, width, theme, duration, focused)];
 		const label = isCodemode(latest)
-			? { search: false, text: { pending: "Pending codemode", running: "Calling codemode", error: "codemode", success: "Called codemode" }[latestStatus] }
-			: codexActivityLabel(exploreOf(latest), argsOf(latest).command, latestStatus);
-		const marker = expanded ? "▾" : label.search ? "⌕" : "▸";
-		// Codex's transcript disclosure is dim and static; its working status is separate.
-		const bullet = theme.fg("dim", marker);
+			? { pending: "Pending codemode", running: "Calling codemode", error: "codemode", success: "Called codemode" }[latestStatus]
+			: codexActivityLabel(exploreOf(latest), argsOf(latest).command, latestStatus).text;
+		const prefix = groupDisclosure(theme, expanded) + (rows.length === 1 ? toolStatus(theme, latestStatus) : "");
 		let explored = 0;
 		let ran = 0;
 		let called = 0;
@@ -789,9 +905,9 @@ export class ToolGroupController {
 			const count = rows.length > 1 ? `${rows.length} tool calls` : "";
 			const errors = (nonzeroExits && rows.length > 1 ? theme.fg("dim", ` · ${nonzeroExits} nonzero ${nonzeroExits === 1 ? "exit" : "exits"}`) : "")
 				+ (failed ? theme.fg("error", count ? ` · ${failed} failed` : "Failed · ") : "");
-			const detail = `${label.text}${latestExit === undefined ? "" : ` (exit ${latestExit})`}`;
+			const detail = `${label}${latestExit === undefined ? "" : ` (exit ${latestExit})`}`;
 			summary = theme.fg("dim", count) + errors + theme.fg("dim", `${count ? " · " : ""}${detail}`);
 		}
-		return ["", truncateToWidth(`${CODEX_MARGIN}${bullet} ${summary}`, Math.max(1, width), "…")];
+		return ["", this.fitCodexSummary(prefix + (focused ? highlightDisclosure(theme, stripTerminalSequences(summary)) : summary), width, theme, duration, focused)];
 	}
 }

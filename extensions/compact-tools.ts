@@ -227,7 +227,9 @@ function renderRowCallContent(name: string, args: ToolArgs, theme: Theme, ctx: R
 	// Painted once now as well, so a row that starts running starts the animation clock.
 	indicator();
 	// Codex's head reads the call's outcome, so it is worded each time it is drawn.
-	if (isCodex()) return renderCodexCall(name, kind, args, theme, state, () => callStatus(ctx, state), indicator, ctx.toolCallId);
+	if (isCodex()) return renderCodexCall(name, kind, args, theme, state, () => callStatus(ctx, state), indicator, ctx.toolCallId,
+		name === "codemode" ? (failed) => nestedSummaries.codexHeader(ctx.toolCallId, theme, failed,
+			state.durationMs ?? (state.startedAt !== undefined && state.endedAt !== undefined ? state.endedAt - state.startedAt : undefined)) : undefined);
 	if (isClaude()) {
 		// Claude Code's call line: `⦁ Bash(npm test)`, `⦁ Update(src/app.ts)`.
 		const { label, argument } = claudeTitle(name, args, state.expanded === true);
@@ -693,7 +695,7 @@ export default function compactTools(pi: ExtensionAPI): void {
 	const progress = new ProgressController(pi);
 	const viewport = new ViewportKeeper();
 	const silent = new SilentModeController(pi, showReleaseNotice);
-	const groups = new ToolGroupController(runtime);
+	const groups = new ToolGroupController(runtime, nestedSummaries);
 	builtinStates = new WeakMap();
 	authorStates = new WeakMap();
 	const rendererAPI = pi as RendererAPI;

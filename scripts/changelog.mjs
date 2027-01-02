@@ -3,7 +3,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 
 export function changelogMarkdown(notes) {
-  const sections = ["New", "Fix", "Deprecated"];
+  const sections = ["Add", "New", "Fix", "Deprecated"];
   const versions = Object.keys(notes).sort((left, right) => {
     const a = left.split(".").map(Number);
     const b = right.split(".").map(Number);

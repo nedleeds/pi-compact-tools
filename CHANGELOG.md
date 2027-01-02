@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.19.1]
+
+### Add
+
+- Codex: Tool status, elapsed time, and per-tool codemode outcome counts.
+- Codex: Show added and removed line counts on replayed edits.
+
+### Fix
+
+- Codex: Restore saved tool timings after reload.
+
 ## [0.19.0]
 
 ### New

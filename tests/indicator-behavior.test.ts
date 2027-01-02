@@ -184,7 +184,7 @@ for (const [mode, config] of Object.entries(MODE_CONFIGS)) {
 						const drawn = row.render(width).map(snapshotLine);
 						if (width === 100) assert.deepEqual(drawn, withoutDuration(live[FINISHED_FRAME]!), `${key}: finished`);
 						else assertFinishedLike(drawn, live[FINISHED_FRAME]!, `${key}: finished`);
-						// Codex draws a patch's bullet dim, and marks a failed one with "✘" rather than a dot.
+						// Codex draws a successful patch's bullet green, and marks a failed one with "✘" rather than a dot.
 						// An opened command reads `$ cmd` with no bullet; its "✓" or "✗" says how it ended.
 						const patch = mode === "codex" && (name === "edit" || name === "write");
 						// Codex opens only a command with more than its preview; drawn opened, it reads `$ cmd`.
@@ -192,7 +192,7 @@ for (const [mode, config] of Object.entries(MODE_CONFIGS)) {
 							&& row.render(width).some((line) => line.replace(/\x1b\[[0-9;]*m/gu, "").startsWith(" $ "));
 						// Codex 0.165 numeric shell exits have a bold neutral, not red, bullet.
 						const exited = mode === "codex" && failed && (name === "bash" || name === "powershell");
-						const settled = command ? undefined : patch ? (failed ? undefined : dotOf([theme.fg("dim", "•")]))
+						const settled = command ? undefined : patch ? (failed ? undefined : dotOf([theme.fg("success", "•")]))
 							: exited ? dotOf([theme.bold("•")]) : dotOf([paintIndicator(theme, failed ? "error" : "success", 0, glyphOf(mode))]);
 						assert.equal(dotOf(row.render(width)), settled, `${key}: settled dot`);
 						if (command) assert.ok(row.render(width).some((line) => line.includes(failed ? "✗" : "✓")), `${key}: outcome mark`);

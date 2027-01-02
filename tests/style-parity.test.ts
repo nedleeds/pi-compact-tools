@@ -227,10 +227,10 @@ for (const [styleName, config] of Object.entries(STYLES)) {
 			if (styleName === "compact") {
 				assert.deepEqual(calls.map((line) => line.split(" ").slice(0, 3).join(" ")), [" ⦁ read", " ⦁ grep", " ⦁ web_search", " ⦁ bash"]);
 			} else if (styleName === "codex") {
-				assert.ok(shown.some((line) => line.includes("⌕ Explored files")));
+				assert.ok(shown.some((line) => line.includes(" ▸ Explored files")));
 				assert.ok(shown.some((line) => line.startsWith(" • Called web_search")));
 				assert.ok(shown.some((line) => line.includes(" • The answer.")));
-				assert.ok(shown.some((line) => line.includes("▸ Running cd")));
+				assert.ok(shown.some((line) => line.includes(" ▸ Running cd")));
 			} else {
 				assert.deepEqual(shown.filter((line) => line.includes("⦁") || line.startsWith("   Searched for"))
 					.map((line) => line.replace(/\(.*$/u, "(")),

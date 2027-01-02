@@ -9,7 +9,7 @@ const WIDGET_KEY = "compact-tools-release-notes";
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
 /** The headings a version's notes are grouped under, in the order they are shown. */
-export const RELEASE_SECTIONS = ["New", "Fix", "Deprecated"] as const;
+export const RELEASE_SECTIONS = ["Add", "New", "Fix", "Deprecated"] as const;
 export type ReleaseSection = (typeof RELEASE_SECTIONS)[number];
 /** A version's notes: grouped under New, Fix, and Deprecated, or, as older versions have them, a plain list. */
 export type ReleaseEntry = readonly string[] | Partial<Record<ReleaseSection, readonly string[]>>;

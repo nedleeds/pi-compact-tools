@@ -55,13 +55,13 @@ const plain = (harness: Harness) => harness.chat.render(100).map(stripTerminalSe
 
 /** The first line each style draws for this transcript: a group, a custom tool, and a running command. */
 const HEADS = {
-	codex: [" ⌕ Explored files", " • Called web_search", " ▸ Running for i in 1 2 3; do echo tick $i; sleep 1; done"],
+	codex: [" ▸ Explored files · 0ms", " • Called web_search", " ▸ Running for i in 1 2 3; do echo tick $i; sleep 1; done"],
 	claude: ["   Searched for 1 pattern, read 1 file (ctrl+o to expand)", ' ⦁ web_search(query: "pi tui")', " ⦁ Bash(for i in 1 2 3; do echo tick $i; sleep 1; done)"],
 	compact: [" ⦁ read src/app.ts", " ⦁ grep /TODO/ in src", " ⦁ web_search", " ⦁ bash Run for"],
 } as const;
 
 function heads(harness: Harness): string[] {
-	return plain(harness).filter((line) => /^(?: [•⦁] |   Searched for| {1,5}[⌕▸▾] )/u.test(line)).map((line) => line.replace(/\s+$/u, ""));
+	return plain(harness).filter((line) => /^(?: [•⦁] |   Searched for| {1,5}[▸▾] )/u.test(line)).map((line) => line.replace(/\s+$/u, ""));
 }
 
 async function transcript(style: "codex" | "claude" | "compact") {
@@ -110,7 +110,7 @@ test("live switching preserves pulse in Claude and compact and a stable Codex di
 			for (let frame = 0; frame < 8; frame++) {
 				timerClock.tick(INDICATOR_INTERVAL_MS);
 				const line = harness.chat.render(100).find((each) => /Running|Bash\(|bash Run/u.test(stripTerminalSequences(each)))!;
-				dots.add(line.slice(0, line.search(/[▸⦁]/u) + 1));
+				dots.add(style === "codex" ? line : line.slice(0, line.indexOf("⦁") + 1));
 			}
 			if (style === "codex") assert.equal(dots.size, 1, "the Codex transcript marker is static");
 			else {

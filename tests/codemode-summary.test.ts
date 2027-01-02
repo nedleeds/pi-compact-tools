@@ -75,6 +75,12 @@ for (const style of ["compact", "claude", "codex"] as const) {
 						assert.ok(lines.join("\n").includes(completionPainter(theme)(" (5 lines)")), "line count shares the brighter metadata tone");
 						assert.match(output, /Done in 1\.234s \(5 lines\) · read 3 · bash 1 · edit 2/u);
 						assert.doesNotMatch(output, /Failed in/u, "caught child error does not fail the script");
+						if (style === "codex" && !expanded) {
+							const header = lines.find(line => line.includes("codemode"))!;
+							assert.ok(header.includes(theme.fg("error", "✗")), "caught child failure still marks the header");
+							assert.ok(header.includes(nestedCountPainter(theme, "success")("3")));
+							assert.ok(header.includes(nestedCountPainter(theme, "error")("1")));
+						}
 						if (expanded) {
 							assert.match(output, /AUTHOR output/u, "author still owns expanded body");
 							assert.ok(output.indexOf("AUTHOR output") < output.indexOf("Done in"), "completion follows the author's entire body");
@@ -225,7 +231,7 @@ for (const style of ["compact", "claude", "codex"] as const) {
 			const row = makeRow("codemode", id, {}, undefined);
 			row.updateResult({ ...text("legacy output"), isError: false } as never);
 			golden[`${style}/legacy/100`] = plain(row.render(100));
-			assert.doesNotMatch(golden[`${style}/legacy/100`]!.join("\n"), /✓|✗|partial/u);
+			assert.doesNotMatch(golden[`${style}/legacy/100`]!.join("\n"), style === "codex" ? /✗|partial/u : /✓|✗|partial/u);
 		} finally { shutdown(harness); }
 	});
 }

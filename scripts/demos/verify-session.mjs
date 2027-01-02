@@ -26,24 +26,32 @@ const expected = demo === "nested-calls" ? ["codemode"] :
     "read", "bash", "write", "edit", "read", "read", "read", "bash",
   ] :
   demo === "silent-mode" ? ["read", "bash", "edit"] :
-  demo === "codex-style" ? ["read", "read", "bash"] :
+  demo === "codex-style" ? ["read", "read", "bash", "edit"] :
     ["bash", "read", "read", "bash", "write", "edit"];
 assert.deepEqual(results.map(result => result.toolName), expected, "Unexpected tool sequence");
 const batches = messages.filter(message => message.role === "assistant")
   .map(message => message.content.filter(block => block.type === "toolCall").length).filter(Boolean);
-if (["overview", "claude-style", "compact-workflow"].includes(demo)) {
+if (["overview", "claude-style"].includes(demo)) {
   assert.deepEqual(batches, [4, 2], "Independent tools were not batched into two model requests");
 }
+// Compact shows each call in its own row regardless of model-side batching.
+if (demo === "compact-workflow") {
+  const boundary = batches.findIndex((_, index) => batches.slice(0, index + 1).reduce((sum, size) => sum + size, 0) === 4);
+  assert.ok(boundary >= 0, "The four inspection calls must finish before the write and edit phase");
+}
 if (demo === "codex-style") {
-  assert.equal(batches.at(-1), 1, "The streaming command must be standalone");
+  assert.equal(batches.at(-2), 1, "The streaming command must be standalone");
   const progress = messages.filter(message => message.role === "assistant" && message.stopReason === "toolUse")
     .map(message => message.content.filter(block => block.type === "text").map(block => block.text).join(" ").trim())
     .filter(Boolean);
   assert.equal(progress.length, 2, "The two reads must not be separated by prose");
   assert.match(progress[0], /inspect the greeting helper/i);
   assert.match(progress[1], /shell output arrives in two chunks/i);
-  const output = results.at(-1).content.filter(block => block.type === "text").map(block => block.text).join("\n");
+  const output = results[2].content.filter(block => block.type === "text").map(block => block.text).join("\n");
   assert.match(output, /first chunk\s+second chunk/);
+  const diff = results[3].details?.diff ?? "";
+  assert.match(diff, /^-.*Hello, /mu);
+  assert.match(diff, /^\+.*Welcome, /mu);
 }
 if (demo === "silent-mode") assert.deepEqual(batches, [2, 1]);
 if (demo === "silent-history") assert.deepEqual(batches, [10, 2, 2, 4]);

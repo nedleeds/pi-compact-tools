@@ -126,7 +126,7 @@
 	],
 	"codex/closed/120": [
 		"",
-		" • Called codemode",
+		" ✗ codemode · read(3), bash(1), edit(2) · 1.234s",
 		"   └ third",
 		"     fourth",
 		"     fifth",
@@ -135,7 +135,7 @@
 	],
 	"codex/closed/44": [
 		"",
-		" • Called codemode",
+		" ✗ codemode · read(3), bash(1), edit(2) · 1…",
 		"   └ third",
 		"     fourth",
 		"     fifth",
@@ -162,14 +162,14 @@
 	],
 	"codex/many-closed/120": [
 		"",
-		" • Called codemode",
+		" ✗ codemode · edit(4, 2) · 0ms",
 		"   └ edits done",
 		"     Done in 0.000s (1 line) · edit 4 2",
 		"     + Show details"
 	],
 	"codex/many-closed/44": [
 		"",
-		" • Called codemode",
+		" ✗ codemode · edit(4, 2) · 0ms",
 		"   └ edits done",
 		"     Done in 0.000s (1 line) · edit 4 2",
 		"     + Show details"
@@ -190,7 +190,7 @@
 	],
 	"codex/legacy/100": [
 		"",
-		" • Called codemode",
+		" ✓ codemode",
 		"   └ legacy output",
 		"     + Show details"
 	]

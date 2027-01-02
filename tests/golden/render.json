@@ -4242,21 +4242,21 @@
 		" {134;73;167}•{/} {b}Writing{/b} notes.md"
 	],
 	"codex/write/done/closed/100": [
-		" {dim}•{/} {b}Wrote{/b} notes.md ({toolDiffAdded}+15{/} {toolDiffRemoved}-0{/})",
+		" {b}{success}•{/}{/b} {b}Wrote{/b} notes.md ({toolDiffAdded}+15{/} {toolDiffRemoved}-0{/})",
 		"{bg:241;212;235}     {dim} 1 {/}{toolDiffAdded}+{/}{toolOutput}line 1{/}                                                                                     {/bg}",
 		"{bg:241;212;235}     {dim} 2 {/}{toolDiffAdded}+{/}{toolOutput}line 2{/}                                                                                     {/bg}",
 		"{bg:241;212;235}     {dim} 3 {/}{toolDiffAdded}+{/}{toolOutput}line 3{/}                                                                                     {/bg}",
 		"{dim}     + Show details{/}"
 	],
 	"codex/write/done/closed/44": [
-		" {dim}•{/} {b}Wrote{/b} notes.md ({toolDiffAdded}+15{/} {toolDiffRemoved}-0{/})",
+		" {b}{success}•{/}{/b} {b}Wrote{/b} notes.md ({toolDiffAdded}+15{/} {toolDiffRemoved}-0{/})",
 		"{bg:241;212;235}     {dim} 1 {/}{toolDiffAdded}+{/}{toolOutput}line 1{/}                             {/bg}",
 		"{bg:241;212;235}     {dim} 2 {/}{toolDiffAdded}+{/}{toolOutput}line 2{/}                             {/bg}",
 		"{bg:241;212;235}     {dim} 3 {/}{toolDiffAdded}+{/}{toolOutput}line 3{/}                             {/bg}",
 		"{dim}     + Show details{/}"
 	],
 	"codex/write/done/open/100": [
-		" {dim}•{/} {b}Wrote{/b} notes.md ({toolDiffAdded}+15{/} {toolDiffRemoved}-0{/})",
+		" {b}{success}•{/}{/b} {b}Wrote{/b} notes.md ({toolDiffAdded}+15{/} {toolDiffRemoved}-0{/})",
 		"{bg:241;212;235}     {dim} 1 {/}{toolDiffAdded}+{/}{toolOutput}line 1{/}                                                                                     {/bg}",
 		"{bg:241;212;235}     {dim} 2 {/}{toolDiffAdded}+{/}{toolOutput}line 2{/}                                                                                     {/bg}",
 		"{bg:241;212;235}     {dim} 3 {/}{toolDiffAdded}+{/}{toolOutput}line 3{/}                                                                                     {/bg}",
@@ -4275,7 +4275,7 @@
 		"{dim}     − Show less{/}"
 	],
 	"codex/write/done/open/44": [
-		" {dim}•{/} {b}Wrote{/b} notes.md ({toolDiffAdded}+15{/} {toolDiffRemoved}-0{/})",
+		" {b}{success}•{/}{/b} {b}Wrote{/b} notes.md ({toolDiffAdded}+15{/} {toolDiffRemoved}-0{/})",
 		"{bg:241;212;235}     {dim} 1 {/}{toolDiffAdded}+{/}{toolOutput}line 1{/}                             {/bg}",
 		"{bg:241;212;235}     {dim} 2 {/}{toolDiffAdded}+{/}{toolOutput}line 2{/}                             {/bg}",
 		"{bg:241;212;235}     {dim} 3 {/}{toolDiffAdded}+{/}{toolOutput}line 3{/}                             {/bg}",
@@ -4328,21 +4328,21 @@
 		" {134;73;167}•{/} {b}Editing{/b} app.ts"
 	],
 	"codex/edit/done/closed/100": [
-		" {dim}•{/} {b}Edited{/b} app.ts ({toolDiffAdded}+3{/} {toolDiffRemoved}-2{/})",
+		" {b}{success}•{/}{/b} {b}Edited{/b} app.ts ({toolDiffAdded}+3{/} {toolDiffRemoved}-2{/})",
 		"{bg:241;250;243}     {dim} 5 {/}{toolDiffRemoved}-{/}line {181;206;168}5{/}                                                                                     {/bg}",
 		"{bg:241;212;235}     {dim} 5 {/}{toolDiffAdded}+{/}changed {181;206;168}5{/}                                                                                  {/bg}",
 		"        {dim}⋮{/}",
 		"{dim}     + Show details{/}"
 	],
 	"codex/edit/done/closed/44": [
-		" {dim}•{/} {b}Edited{/b} app.ts ({toolDiffAdded}+3{/} {toolDiffRemoved}-2{/})",
+		" {b}{success}•{/}{/b} {b}Edited{/b} app.ts ({toolDiffAdded}+3{/} {toolDiffRemoved}-2{/})",
 		"{bg:241;250;243}     {dim} 5 {/}{toolDiffRemoved}-{/}line {181;206;168}5{/}                             {/bg}",
 		"{bg:241;212;235}     {dim} 5 {/}{toolDiffAdded}+{/}changed {181;206;168}5{/}                          {/bg}",
 		"        {dim}⋮{/}",
 		"{dim}     + Show details{/}"
 	],
 	"codex/edit/done/open/100": [
-		" {dim}•{/} {b}Edited{/b} app.ts ({toolDiffAdded}+3{/} {toolDiffRemoved}-2{/})",
+		" {b}{success}•{/}{/b} {b}Edited{/b} app.ts ({toolDiffAdded}+3{/} {toolDiffRemoved}-2{/})",
 		"     {dim} 1 {/} line {181;206;168}1{/}",
 		"     {dim} 2 {/} line {181;206;168}2{/}",
 		"     {dim} 3 {/} line {181;206;168}3{/}",
@@ -4368,7 +4368,7 @@
 		"{dim}     − Show less{/}"
 	],
 	"codex/edit/done/open/44": [
-		" {dim}•{/} {b}Edited{/b} app.ts ({toolDiffAdded}+3{/} {toolDiffRemoved}-2{/})",
+		" {b}{success}•{/}{/b} {b}Edited{/b} app.ts ({toolDiffAdded}+3{/} {toolDiffRemoved}-2{/})",
 		"     {dim} 1 {/} line {181;206;168}1{/}",
 		"     {dim} 2 {/} line {181;206;168}2{/}",
 		"     {dim} 3 {/} line {181;206;168}3{/}",
@@ -4432,21 +4432,21 @@
 		" {134;73;167}•{/} {b}Editing{/b} big.txt"
 	],
 	"codex/edit@large/done/closed/100": [
-		" {dim}•{/} {b}Edited{/b} big.txt ({toolDiffAdded}+20{/} {toolDiffRemoved}-20{/})",
+		" {b}{success}•{/}{/b} {b}Edited{/b} big.txt ({toolDiffAdded}+20{/} {toolDiffRemoved}-20{/})",
 		"{bg:241;250;243}     {dim} 1 {/}{toolDiffRemoved}-{/}{toolOutput}old 1{/}                                                                                      {/bg}",
 		"{bg:241;250;243}     {dim} 2 {/}{toolDiffRemoved}-{/}{toolOutput}old 2{/}                                                                                      {/bg}",
 		"{bg:241;250;243}     {dim} 3 {/}{toolDiffRemoved}-{/}{toolOutput}old 3{/}                                                                                      {/bg}",
 		"{dim}     + Show details{/}"
 	],
 	"codex/edit@large/done/closed/44": [
-		" {dim}•{/} {b}Edited{/b} big.txt ({toolDiffAdded}+20{/} {toolDiffRemoved}-20{/})",
+		" {b}{success}•{/}{/b} {b}Edited{/b} big.txt ({toolDiffAdded}+20{/} {toolDiffRemoved}-20{/})",
 		"{bg:241;250;243}     {dim} 1 {/}{toolDiffRemoved}-{/}{toolOutput}old 1{/}                              {/bg}",
 		"{bg:241;250;243}     {dim} 2 {/}{toolDiffRemoved}-{/}{toolOutput}old 2{/}                              {/bg}",
 		"{bg:241;250;243}     {dim} 3 {/}{toolDiffRemoved}-{/}{toolOutput}old 3{/}                              {/bg}",
 		"{dim}     + Show details{/}"
 	],
 	"codex/edit@large/done/open/100": [
-		" {dim}•{/} {b}Edited{/b} big.txt ({toolDiffAdded}+20{/} {toolDiffRemoved}-20{/})",
+		" {b}{success}•{/}{/b} {b}Edited{/b} big.txt ({toolDiffAdded}+20{/} {toolDiffRemoved}-20{/})",
 		"{bg:241;250;243}     {dim} 1 {/}{toolDiffRemoved}-{/}{toolOutput}old 1{/}                                                                                      {/bg}",
 		"{bg:241;250;243}     {dim} 2 {/}{toolDiffRemoved}-{/}{toolOutput}old 2{/}                                                                                      {/bg}",
 		"{bg:241;250;243}     {dim} 3 {/}{toolDiffRemoved}-{/}{toolOutput}old 3{/}                                                                                      {/bg}",
@@ -4490,7 +4490,7 @@
 		"{dim}     − Show less{/}"
 	],
 	"codex/edit@large/done/open/44": [
-		" {dim}•{/} {b}Edited{/b} big.txt ({toolDiffAdded}+20{/} {toolDiffRemoved}-20{/})",
+		" {b}{success}•{/}{/b} {b}Edited{/b} big.txt ({toolDiffAdded}+20{/} {toolDiffRemoved}-20{/})",
 		"{bg:241;250;243}     {dim} 1 {/}{toolDiffRemoved}-{/}{toolOutput}old 1{/}                              {/bg}",
 		"{bg:241;250;243}     {dim} 2 {/}{toolDiffRemoved}-{/}{toolOutput}old 2{/}                              {/bg}",
 		"{bg:241;250;243}     {dim} 3 {/}{toolDiffRemoved}-{/}{toolOutput}old 3{/}                              {/bg}",
@@ -5338,70 +5338,70 @@
 	],
 	"codex/group:finished/100": [
 		"",
-		" {dim}⌕{/} {dim}Explored files · ran 1 command{/}",
+		" {174;210;123}▸{/} {dim}Explored files · ran 1 command{/}",
 		"\\e]133;A\u0007",
 		"\\e]133;B\u0007\\e]133;C\u0007 {dim}• {/}All done.                                                                                        "
 	],
 	"codex/group:finished/44": [
 		"",
-		" {dim}⌕{/} {dim}Explored files · ran 1 command{/}",
+		" {174;210;123}▸{/} {dim}Explored files · ran 1 command{/}",
 		"\\e]133;A\u0007",
 		"\\e]133;B\u0007\\e]133;C\u0007 {dim}• {/}All done.                                "
 	],
 	"codex/group:finished/opened/100": [
 		"",
-		" {dim}▾{/} {dim}Explored files · ran 1 command{/}",
-		"{dim} ▾ Read a.ts{/}",
+		" {174;210;123}▾{/} {dim}Explored files · ran 1 command{/}",
+		"   {success}✓{/} {dim}Read a.ts{/}",
 		"  ROW read {\"path\":\"a.ts\"}",
-		"{dim} ▾ Read b.ts{/}",
+		"   {success}✓{/} {dim}Read b.ts{/}",
 		"  ROW read {\"path\":\"b.ts\"}",
-		"{dim} ▾ Read a.ts{/}",
+		"   {success}✓{/} {dim}Read a.ts{/}",
 		"  ROW read {\"path\":\"a.ts\"}",
-		"{dim} ▾ Searched for TODO{/}",
+		"   {success}✓{/} {dim}Searched for TODO{/}",
 		"  ROW grep {\"pattern\":\"TODO\"}",
 		"",
 		" {128;128;128}Looking around{/}                                                                                     ",
-		"{dim} ▾ Listed files in src{/}",
+		" {dim}▾{/} {success}✓{/} {dim}Listed files in src{/}",
 		"  ROW ls {\"path\":\"src\"}",
-		"{dim} ▾ Searched for x{/}",
+		"   {success}✓{/} {dim}Searched for x{/}",
 		"  ROW bash {\"command\":\"rg x | head\"}",
-		"{dim} ▾ Ran npm test{/}",
+		"   {success}✓{/} {dim}Ran npm test{/}",
 		"  ROW bash {\"command\":\"npm test\"}",
-		"{dim} ▾ Searched for *.ts{/}",
+		"   {success}✓{/} {dim}Searched for *.ts{/}",
 		"  ROW find {\"pattern\":\"*.ts\"}",
 		"\\e]133;A\u0007",
 		"\\e]133;B\u0007\\e]133;C\u0007 {dim}• {/}All done.                                                                                        "
 	],
 	"codex/group:running/100": [
 		"",
-		" {dim}▸{/} {dim}2 tool calls{/}{dim} · Reading long.log{/}"
+		" {174;210;123}▸{/} {dim}2 tool calls{/}{dim} · Reading long.log{/}"
 	],
 	"codex/group:running/44": [
 		"",
-		" {dim}▸{/} {dim}2 tool calls{/}{dim} · Reading long.log{/}"
+		" {174;210;123}▸{/} {dim}2 tool calls{/}{dim} · Reading long.log{/}"
 	],
 	"codex/group:running/opened/100": [
 		"",
-		" {dim}▾{/} {dim}2 tool calls{/}{dim} · Reading long.log{/}",
-		"{dim} ▾ Read a.ts{/}",
+		" {174;210;123}▾{/} {dim}2 tool calls{/}{dim} · Reading long.log{/}",
+		"   {success}✓{/} {dim}Read a.ts{/}",
 		"  ROW read {\"path\":\"a.ts\"}",
-		"{dim} ▾ Reading long.log{/}",
+		"   {dim}Reading long.log{/}",
 		"  ROW bash {\"command\":\"cat long.log | tail -5\"}"
 	],
 	"codex/group:failed/100": [
 		"",
-		" {dim}▸{/} {dim}2 tool calls{/}{error} · 1 failed{/}{dim} · Read gone.ts{/}"
+		" {174;210;123}▸{/} {dim}2 tool calls{/}{error} · 1 failed{/}{dim} · Read gone.ts{/}"
 	],
 	"codex/group:failed/44": [
 		"",
-		" {dim}▸{/} {dim}2 tool calls{/}{error} · 1 failed{/}{dim} · Read gone.ts{/}"
+		" {174;210;123}▸{/} {dim}2 tool calls{/}{error} · 1 failed{/}{dim} · Read gone.ts{/}"
 	],
 	"codex/group:failed/opened/100": [
 		"",
-		" {dim}▾{/} {dim}2 tool calls{/}{error} · 1 failed{/}{dim} · Read gone.ts{/}",
-		"{dim} ▾ Read a.ts{/}",
+		" {174;210;123}▾{/} {dim}2 tool calls{/}{error} · 1 failed{/}{dim} · Read gone.ts{/}",
+		"   {success}✓{/} {dim}Read a.ts{/}",
 		"  ROW read {\"path\":\"a.ts\"}",
-		"{dim} ▾ Read gone.ts (failed){/}",
+		"   {error}✗{/} {dim}Read gone.ts (failed){/}",
 		"  ROW read {\"path\":\"gone.ts\"}"
 	],
 	"codex/group:streaming/100": [
@@ -5418,22 +5418,22 @@
 	],
 	"codex/group:exits/100": [
 		"",
-		" {dim}▸{/} {dim}4 tool calls{/}{dim} · 2 nonzero exits{/}{dim} · Read b.ts{/}"
+		" {174;210;123}▸{/} {dim}4 tool calls{/}{dim} · 2 nonzero exits{/}{dim} · Read b.ts{/}"
 	],
 	"codex/group:exits/44": [
 		"",
-		" {dim}▸{/} {dim}4 tool calls{/}{dim} · 2 nonzero exits{/}{dim} · Read b.{0}…{0}"
+		" {174;210;123}▸{/} {dim}4 tool calls{/}{dim} · 2 nonzero exits{/}{dim} · Read b{0}{dim} …{/}{0}"
 	],
 	"codex/group:exits/opened/100": [
 		"",
-		" {dim}▾{/} {dim}4 tool calls{/}{dim} · 2 nonzero exits{/}{dim} · Read b.ts{/}",
-		"{dim} ▾ Searched for missing in src (exit 1){/}",
+		" {174;210;123}▾{/} {dim}4 tool calls{/}{dim} · 2 nonzero exits{/}{dim} · Read b.ts{/}",
+		"   {error}✗{/} {dim}Searched for missing in src (exit 1){/}",
 		"  ROW bash {\"command\":\"rg missing src\"}",
-		"{dim} ▾ Read gone.txt (exit 2){/}",
+		"   {error}✗{/} {dim}Read gone.txt (exit 2){/}",
 		"  ROW bash {\"command\":\"cat gone.txt\"}",
-		"{dim} ▾ Read a.ts{/}",
+		"   {success}✓{/} {dim}Read a.ts{/}",
 		"  ROW read {\"path\":\"src/a.ts\"}",
-		"{dim} ▾ Read b.ts{/}",
+		"   {success}✓{/} {dim}Read b.ts{/}",
 		"  ROW read {\"path\":\"lib/b.ts\"}"
 	]
 }

@@ -1,6 +1,7 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
-import { chromePainter, nestedCountPainter, nestedTitlePainter } from "./compact-tools-palette.ts";
+import { formatDurationMs } from "./compact-tools-core.ts";
+import { chromePainter, completionPainter, nestedCountPainter, nestedTitlePainter } from "./compact-tools-palette.ts";
 
 const SUMMARY_KEY = Symbol.for("pi-compact-tools.nested-summaries.v1");
 const MAX_PARENTS = 2_000;
@@ -117,8 +118,24 @@ export class NestedCallSummaries {
 		}
 	}
 
+	private hasFailure(id: string): boolean {
+		for (const call of this.summaries.get(id)?.calls.values() ?? []) if (call.status === "error") return true;
+		return false;
+	}
+
+	/** A settled Codex call exposes its nested outcomes even with its output folded. */
+	codexHeader(id: string, theme: Theme, failed: boolean, durationMs?: number, paintTitle = (title: string) => theme.fg("toolTitle", title)): string {
+		const error = failed || this.hasFailure(id);
+		const counts = this.format(id, theme, false, true);
+		const duration = durationMs === undefined ? undefined
+			: durationMs < 1000 ? `${Math.round(durationMs)}ms` : formatDurationMs(durationMs);
+		return theme.fg(error ? "error" : "success", error ? "✗" : "✓") + " " + paintTitle("codemode")
+			+ (counts ? chromePainter(theme)(" · ") + counts : "")
+			+ (duration === undefined ? "" : completionPainter(theme)(` · ${duration}`));
+	}
+
 	/** Other tool groups keep first-occurrence order; edit counts always come last. */
-	format(id: string, theme: Theme, _expanded = false): string | undefined {
+	format(id: string, theme: Theme, _expanded = false, inline = false): string | undefined {
 		const summary = this.summaries.get(id);
 		if (!summary || (summary.calls.size === 0 && !summary.partial)) return undefined;
 		type Group = { name: string; calls: Call[] };
@@ -151,11 +168,15 @@ export class NestedCallSummaries {
 				failures ? error(String(failures)) : ""].filter(Boolean);
 			const settled = counts.length > 0;
 			if (!settled) counts.push(warning(String(unfinished)));
+			if (inline) {
+				if (settled && unfinished) counts.push(warning(`${unfinished} unfinished`));
+				return title(name) + chrome("(") + counts.join(chrome(", ")) + chrome(")");
+			}
 			return title(name) + chrome(" ") + counts.join(chrome(" "))
 				+ (settled && unfinished ? chrome(" ") + warning(`${unfinished} unfinished`) : "");
 		});
 		const partial = summary.partial || [...summary.calls.values()].some((call) => call.status === "unfinished");
-		return parts.join(chrome(" · ")) + (partial ? (parts.length ? " " : "") + warning("(partial)") : "");
+		return parts.join(chrome(inline ? ", " : " · ")) + (partial ? (parts.length ? " " : "") + warning("(partial)") : "");
 	}
 
 	private trim(): void {

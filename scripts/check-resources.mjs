@@ -49,12 +49,12 @@ for (const key of ["border", "dim", "muted", "thinkingMax", "mdQuote", "mdCodeBl
 }
 assert.ok(theme.vars?.thinkingText, "github-dark-pro must define thinking text");
 // Each version is a plain list of notes, or the notes grouped under New, Fix, and Deprecated.
-const SECTIONS = ["New", "Fix", "Deprecated"];
+const SECTIONS = ["Add", "New", "Fix", "Deprecated"];
 const isNoteList = (value) => Array.isArray(value) && value.every((note) => typeof note === "string" && note.trim());
 for (const [version, entry] of Object.entries(documents["release-notes.json"])) {
   const grouped = entry && typeof entry === "object" && !Array.isArray(entry)
     && Object.keys(entry).every((key) => SECTIONS.includes(key)) && Object.values(entry).every(isNoteList);
-  assert.ok(isNoteList(entry) || grouped, `release-notes.json ${version}: a list of notes, or New, Fix, and Deprecated lists`);
+  assert.ok(isNoteList(entry) || grouped, `release-notes.json ${version}: a list of notes, or Add, New, Fix, and Deprecated lists`);
 }
 assert.ok(documents["release-notes.json"][manifest.version] !== undefined,
   `release-notes.json must have an entry for v${manifest.version}; use [] for no notice`);

@@ -10,6 +10,7 @@ import {
 	CODEX_TAB,
 	codexDisclosure,
 	codexPath,
+	formatCodexChangeCount,
 	formatCodexDuration,
 	isEmptyOutput,
 	openExplorations,
@@ -168,10 +169,6 @@ function lookTitle(name: string, args: ToolArgs, theme: Theme): { verb: string; 
 	return { verb: "Search", target: path ? `${pattern}${theme.fg("dim", " in ")}${path}` : pattern };
 }
 
-function changeCount(theme: Theme, added: number, removed: number): string {
-	return `(${theme.fg("toolDiffAdded", `+${added}`)} ${theme.fg("toolDiffRemoved", `-${removed}`)})`;
-}
-
 function writeLineCount(args: ToolArgs): number {
 	const content = typeof args.content === "string" ? normalizeLineEndings(args.content) : "";
 	return content ? content.replace(/\n$/u, "").split("\n").length : 0;
@@ -207,12 +204,14 @@ export function renderCodexCall(
 	status: () => RowStatus,
 	indicator: () => string,
 	toolCallId: string,
+	completionHeader?: (failed: boolean) => string,
 ): Component {
 	const expanded = state.expanded === true;
 	const command = kind === "shell" ? commandOf(args) : "";
 	const segments = kind === "shell" ? commandSegments(command) : [];
 	let current: RowStatus = "pending";
 	let dot = "";
+	let completion: string | undefined;
 	// Opened, a command reads as its transcript; one with nothing left out keeps its preview, as in Codex.
 	const opened = (width: number) => expanded && kind === "shell" && (openExplorations.has(toolCallId)
 		|| (state.codex?.opens?.(width) ?? headerCut(command, VERBS.shell.running, width)));
@@ -220,8 +219,10 @@ export function renderCodexCall(
 		dot = indicator();
 		current = status();
 		const outcome = state.codex;
-		return `${dot}|${current}|${outcome?.exitCode ?? ""}|${outcome?.changes?.added ?? ""}/${outcome?.changes?.removed ?? ""}|${opened(width)}`;
+		completion = !expanded && (current === "success" || current === "error") ? completionHeader?.(current === "error") : undefined;
+		return `${completion ?? ""}|${dot}|${current}|${outcome?.exitCode ?? ""}|${outcome?.changes?.added ?? ""}/${outcome?.changes?.removed ?? ""}|${opened(width)}`;
 	}, (width) => {
+		if (completion !== undefined) return [`${CODEX_MARGIN}${completion}`];
 		const phase = settled(current);
 		// 0.165.0 compact.rs leaves a shell's nonzero-exit marker neutral; MCP failures stay red.
 		// Pi failures without an exit code retain their explicit Failed title and error color.
@@ -255,7 +256,7 @@ export function renderCodexCall(
 			if (phase === "error") return [clip(`${CODEX_MARGIN}${theme.fg("error", theme.bold(`✘ ${verbs.error}${path ? ` ${path}` : ""}`))}`, width)];
 			if (phase === "running") return [clip(head(verbs.running, path), width)];
 			const changes = name === "write" ? { added: writeLineCount(args), removed: 0 } : state.codex?.changes ?? { added: 0, removed: 0 };
-			return [clip(`${CODEX_MARGIN}${theme.fg("dim", CODEX_BULLET)} ${theme.bold(verbs.success)} ${path} ${changeCount(theme, changes.added, changes.removed)}`, width)];
+			return [clip(`${CODEX_MARGIN}${bullet} ${theme.bold(verbs.success)} ${path} ${formatCodexChangeCount(theme, changes.added, changes.removed)}`, width)];
 		}
 		const { verb, target } = lookTitle(name, args, theme);
 		return [clip(head(verb, target), width)];

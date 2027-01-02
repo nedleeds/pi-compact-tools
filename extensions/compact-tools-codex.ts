@@ -1,5 +1,5 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
-import { stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
+import { stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { normalizeLineEndings, type RowStatus } from "./compact-tools-core.ts";
 import { parseShell, writesOrRuns } from "./compact-tools-shell.ts";
 import type { ToolArgs } from "./compact-tools-types.ts";
@@ -28,6 +28,10 @@ export const CODEX_TAB = "    ";
  */
 export function codexExpandKey(platform: string = process.env.PI_COMPACT_TOOLS_PLATFORM ?? process.platform): string {
 	return platform === "darwin" ? "⌃o" : platform === "linux" ? "^o" : "ctrl+o";
+}
+
+export function formatCodexChangeCount(theme: Theme, added: number, removed: number, paint = (text: string) => text): string {
+	return paint("(") + theme.fg("toolDiffAdded", `+${added}`) + paint(" ") + theme.fg("toolDiffRemoved", `-${removed}`) + paint(")");
 }
 
 /** How Codex prints how long a call took: `250ms`, `1.50s`, `1m 15s`. */
@@ -307,8 +311,10 @@ export function codexActivityLabel(actions: readonly ExploreAction[] | undefined
 	// A compound shell call is one invocation; keep its command, not its last sub-action.
 	const [first = "", second] = normalizeLineEndings(stripTerminalSequences(target)).trimEnd().split("\n", 2);
 	const detail = first.replace(/\p{Cc}/gu, " ").trim();
+	// The caller paints the entire label; discard the truncator's ANSI resets.
+	const preview = stripTerminalSequences(truncateToWidth(detail + (second !== undefined ? " …" : ""), 56, " …"));
 	const verb = status === "pending" ? "Pending" : status === "running" ? running : finished;
-	return { text: `${verb}${detail ? ` ${detail}` : ""}${second !== undefined ? " …" : ""}`, search: search && status !== "pending" };
+	return { text: `${verb}${preview ? ` ${preview}` : ""}`, search: search && status !== "pending" };
 }
 
 function firstLine(text: string): string {
